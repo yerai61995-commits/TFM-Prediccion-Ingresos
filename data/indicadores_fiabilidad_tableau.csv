@@ -1,0 +1,8 @@
+﻿Indicador;Valor
+Jornadas analizadas;45,0
+MAE (£);11411,181067853162
+RMSE (£);17462,119996640624
+Jornadas infraestimadas (%);60,0
+Jornadas sobreestimadas (%);40,0
+Sesgo medio (£);6580,461275988439
+Error absoluto máximo (£);70170,36933291628

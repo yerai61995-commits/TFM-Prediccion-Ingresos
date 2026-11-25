@@ -1,0 +1,2 @@
+﻿FechaPrevision;UltimaFechaConocida;Modelo;IngresoPrevisto;Media7;UmbralAdaptativo;UmbralFijoSimulado;DesviacionRespectoUmbral;AlertaAdaptativa;MAE_TestHistorico;RMSE_TestHistorico;WAPE_TestHistorico;Tipo
+2011-12-09;2011-12-08;Random Forest expansivo;56911,656876818684;61585,364285714284;48880,65;19131,06;8031,006876818683;Sin alerta adaptativa;12508,04885017484;16993,676252792677;23,29269895912582;Simulacion retrospectiva

@@ -1,0 +1,5 @@
+﻿Periodo;Modelo;Umbral medio (£);Jornadas evaluadas;Jornadas reales de riesgo;Alertas emitidas;Alertas correctas;Falsas alarmas;Riesgos no detectados;Jornadas normales identificadas;Precision (%);Sensibilidad (%);F1 Score;Coste relativo escenario 1;Coste relativo escenario 2;Coste relativo escenario 3
+Validacion;Media de 7 jornadas;23104,753561111113;45;7;0;0;0;7;38;0,0;0,0;0,0;7;14;35
+Validacion;Random Forest expansivo;23104,753561111113;45;7;8;6;2;1;36;75,0;85,71428571428571;0,8;3;4;7
+Test retrospectivo;Media de 7 jornadas;38078,57271111111;45;7;0;0;0;7;38;0,0;0,0;0,0;7;14;35
+Test retrospectivo;Random Forest expansivo;38078,57271111111;45;7;7;6;1;1;37;85,71428571428571;85,71428571428571;0,8571428571428571;2;3;6

@@ -1,0 +1,13 @@
+FINANCIAL INTELLIGENCE — actualización v3
+
+1. Detén Streamlit con Ctrl+C. Guarda una copia del app.py de v2.
+2. Extrae los archivos app.py, motor_previsiones.py y generador_ui.py en la raíz de Financial_Intelligence_TFM. Reemplaza solo app.py. Conserva data/, .streamlit/ y los CSV existentes.
+3. En la terminal de VS Code, instala los requisitos adicionales:
+   python -m pip install -r requirements_generador.txt
+4. Ejecuta python -m streamlit run app.py
+5. En Generador de previsiones, selecciona Transacciones Online Retail y sube Online Retail.xlsx.
+6. Selecciona cierre 08/12/2011, previsión 09/12/2011, marca la confirmación y pulsa Generar nueva previsión.
+   Resultado esperado (redondeado): 56.911,66 GBP; media 61.585,36 GBP; umbral 48.880,65 GBP; 304 jornadas completas y 297 observaciones de entrenamiento.
+7. Cambia el objetivo a 70.000 GBP: alerta de desviación -13.088,34 GBP. Descarga la previsión si lo deseas.
+
+El generador reentrena bajo demanda, no automáticamente. Las seis secciones históricas conservan los CSV de v2. No se sobrescriben datos ni se almacenan nuevos históricos de forma permanente. El usuario debe confirmar el cierre completo y la próxima jornada operativa. El mínimo de 37 jornadas es un requisito técnico de este prototipo, no de calidad predictiva. No hay validación independiente en los nuevos datos.
