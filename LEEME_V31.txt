@@ -1,0 +1,11 @@
+FINANCIAL INTELLIGENCE 3.1 — extensión descriptiva, sin cambios de modelado
+Extraer los tres archivos junto a app.py.
+Ejecutar: python activar_analisis_comercial.py
+Ejecutar: python -m streamlit run app.py
+Abrir Análisis comercial > Por mes y país. El Excel original se busca junto a app.py o en data/; si falta, se carga desde la interfaz.
+Probar Todo el histórico y noviembre de 2011, y seleccionar un país. La vista acumulada original sigue disponible.
+
+La limpieza replica la definición comercial del TFM: cantidades firmadas, deduplicación, precios positivos, exclusión de AMAZONFEE, BANK CHARGES y CRUK. El ranking de productos conserva la agrupación por código y descripción y la exclusión de DOT/POST solo para dicho ranking. La variación compara meses consecutivos con el mismo país; no compara meses de borde, periodos sin registros ni una base no positiva. Los datos se procesan localmente. No cambia el Random Forest, las métricas históricas ni el generador de previsiones.
+Para revertir: copiar app_backup_v31.py sobre app.py. La copia de seguridad se excluye por el .gitignore del proyecto. No se requiere publicar el Excel.
+
+Controles con Online Retail.xlsx original: 541909 filas, 5268 duplicados, 534042 líneas comerciales, 9984760.643 GBP, 23710 documentos, 4371 clientes identificados. Noviembre 2011: 1474189.80 GBP y +35.7097888 % respecto de octubre. Los totales mensuales concilian con el total general. Se ha probado la activación dos veces y la sintaxis. Pendiente prueba visual local con Streamlit.

@@ -335,7 +335,7 @@ def prevision_actual():
 
 with st.sidebar:
     st.markdown("### 📈 Financial Intelligence")
-    st.caption("TFM · Analítica financiera · v3")
+    st.caption("TFM · Analítica financiera · v3.1")
     st.divider()
     page = st.radio("Secciones", NAV, label_visibility="collapsed")
     st.divider()
@@ -472,81 +472,86 @@ elif page == NAV[1]:
     st.caption("No se mezclan validación y TEST en una misma métrica. Modelo expansivo: se reentrena con las jornadas anteriores a cada predicción. Resultados históricos, no en directo.")
 
 elif page == NAV[2]:
-    header("Análisis comercial", "¿De dónde proceden los ingresos? Mercados, artículos, clientes y documentos.")
-    paises = get("paises", ["Country", "Ingresos (£)", "Porcentaje (%)"])
-    productos = get("productos", ["Description", "Ingresos"])
-    facturas = get("facturas", ["InvoiceNo", "Ingresos"])
-    clientes = get("clientes", ["CustomerID", "IngresoComercial"])
-    a, b, c = st.columns(3)
-    total_income = float(paises["Ingresos (£)"].sum()) if paises is not None else float("nan")
-    a.metric("Ingresos comerciales netos", gbp(total_income))
-    b.metric("Documentos de factura", number(len(facturas)) if facturas is not None else "—")
-    c.metric("Clientes identificados", number(len(clientes)) if clientes is not None else "—")
-    st.caption("Ingresos netos tras devoluciones y ajustes permitidos. No equivalen a beneficios ni a cobros efectivos. El recuento de facturas incluye documentos de cancelación.")
+    vista_comercial = st.radio("Vista comercial", ["Por mes y país", "Acumulada original"], horizontal=True, key="vista_comercial_v31")
+    if vista_comercial == "Por mes y país":
+        from analisis_comercial import mostrar_analisis_comercial
+        mostrar_analisis_comercial(header, gbp, number, plot_style)
+    else:
+        header("Análisis comercial", "¿De dónde proceden los ingresos? Mercados, artículos, clientes y documentos.")
+        paises = get("paises", ["Country", "Ingresos (£)", "Porcentaje (%)"])
+        productos = get("productos", ["Description", "Ingresos"])
+        facturas = get("facturas", ["InvoiceNo", "Ingresos"])
+        clientes = get("clientes", ["CustomerID", "IngresoComercial"])
+        a, b, c = st.columns(3)
+        total_income = float(paises["Ingresos (£)"].sum()) if paises is not None else float("nan")
+        a.metric("Ingresos comerciales netos", gbp(total_income))
+        b.metric("Documentos de factura", number(len(facturas)) if facturas is not None else "—")
+        c.metric("Clientes identificados", number(len(clientes)) if clientes is not None else "—")
+        st.caption("Ingresos netos tras devoluciones y ajustes permitidos. No equivalen a beneficios ni a cobros efectivos. El recuento de facturas incluye documentos de cancelación.")
 
-    # Conclusiones basadas exclusivamente en los CSV comerciales disponibles.
-    # Este bloque no modifica datos, métricas ni gráficos existentes.
-    lecturas_comerciales = conclusiones_comerciales(paises, productos, facturas, clientes)
-    if lecturas_comerciales:
-        st.subheader("Lectura automática para Finanzas")
-        for lectura_comercial in lecturas_comerciales:
-            st.markdown(lectura_comercial)
-        st.caption(
-            "Interpretación descriptiva de datos históricos de 2010–2011. "
-            "No equivale a márgenes, beneficios ni previsiones futuras."
-        )
+        # Conclusiones basadas exclusivamente en los CSV comerciales disponibles.
+        # Este bloque no modifica datos, métricas ni gráficos existentes.
+        lecturas_comerciales = conclusiones_comerciales(paises, productos, facturas, clientes)
+        if lecturas_comerciales:
+            st.subheader("Lectura automática para Finanzas")
+            for lectura_comercial in lecturas_comerciales:
+                st.markdown(lectura_comercial)
+            st.caption(
+                "Interpretación descriptiva de datos históricos de 2010–2011. "
+                "No equivale a márgenes, beneficios ni previsiones futuras."
+            )
 
-    col1, col2 = st.columns([1.1, 1])
-    with col1:
-        st.subheader("Mercados con mayores ingresos")
-        if paises is not None and not paises.empty:
-            top = paises.nlargest(10, "Ingresos (£)").sort_values("Ingresos (£)")
-            fig = px.bar(top, x="Ingresos (£)", y="Country", orientation="h", text="Porcentaje (%)", color_discrete_sequence=[C_BLUE])
-            fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False)
-            st.plotly_chart(plot_style(fig, 430), use_container_width=True)
-            uk = paises.loc[paises["Country"] == "United Kingdom", "Porcentaje (%)"]
-            if not uk.empty:
-                st.caption(f"Reino Unido concentra el {number(float(uk.iloc[0]), 2)} % del ingreso comercial.")
-        else:
-            missing_hint("paises")
-    with col2:
-        st.subheader("Productos con más ingresos")
-        if productos is not None and not productos.empty:
-            top = productos.nlargest(10, "Ingresos").sort_values("Ingresos")
-            fig = px.bar(top, x="Ingresos", y="Description", orientation="h", color_discrete_sequence=[C_TEAL])
-            fig.update_layout(yaxis_title="", xaxis_title="Ingresos comerciales (£)")
-            fig.update_xaxes(range=[0, float(top["Ingresos"].max()) * 1.12], autorange=False)
-            fig.update_yaxes(tickfont=dict(size=10), autorange=True, type="category")
-            st.plotly_chart(plot_style(fig, 430), use_container_width=True)
-            st.caption("Top 10 de productos físicos según el análisis del TFM; se excluyeron conceptos de portes únicamente del ranking.")
-        else:
-            missing_hint("productos")
+        col1, col2 = st.columns([1.1, 1])
+        with col1:
+            st.subheader("Mercados con mayores ingresos")
+            if paises is not None and not paises.empty:
+                top = paises.nlargest(10, "Ingresos (£)").sort_values("Ingresos (£)")
+                fig = px.bar(top, x="Ingresos (£)", y="Country", orientation="h", text="Porcentaje (%)", color_discrete_sequence=[C_BLUE])
+                fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False)
+                st.plotly_chart(plot_style(fig, 430), use_container_width=True)
+                uk = paises.loc[paises["Country"] == "United Kingdom", "Porcentaje (%)"]
+                if not uk.empty:
+                    st.caption(f"Reino Unido concentra el {number(float(uk.iloc[0]), 2)} % del ingreso comercial.")
+            else:
+                missing_hint("paises")
+        with col2:
+            st.subheader("Productos con más ingresos")
+            if productos is not None and not productos.empty:
+                top = productos.nlargest(10, "Ingresos").sort_values("Ingresos")
+                fig = px.bar(top, x="Ingresos", y="Description", orientation="h", color_discrete_sequence=[C_TEAL])
+                fig.update_layout(yaxis_title="", xaxis_title="Ingresos comerciales (£)")
+                fig.update_xaxes(range=[0, float(top["Ingresos"].max()) * 1.12], autorange=False)
+                fig.update_yaxes(tickfont=dict(size=10), autorange=True, type="category")
+                st.plotly_chart(plot_style(fig, 430), use_container_width=True)
+                st.caption("Top 10 de productos físicos según el análisis del TFM; se excluyeron conceptos de portes únicamente del ranking.")
+            else:
+                missing_hint("productos")
 
-    col3, col4 = st.columns([1, 1])
-    with col3:
-        st.subheader("Clientes identificados con más ingresos")
-        if clientes is not None and not clientes.empty:
-            top = clientes.nlargest(12, "IngresoComercial").copy().sort_values("IngresoComercial")
-            top["Cliente"] = top["CustomerID"].astype("Int64").astype(str)
-            fig = px.bar(top, x="IngresoComercial", y="Cliente", orientation="h", color_discrete_sequence=[C_BLUE])
-            fig.update_layout(xaxis_title="Ingresos comerciales (£)", yaxis_title="ID de cliente")
-            st.plotly_chart(plot_style(fig, 390), use_container_width=True)
-            st.caption("Solo clientes con identificador disponible. Parte del ingreso no tiene CustomerID; no se atribuye a estos clientes.")
-        else:
-            missing_hint("clientes")
-    with col4:
-        st.subheader("Distribución de ingresos por documento")
-        if facturas is not None and not facturas.empty:
-            inv = pd.to_numeric(facturas["Ingresos"], errors="coerce").dropna()
-            # Percentil de visualización para que importes excepcionales no oculten la distribución.
-            low, high = inv.quantile([0.02, 0.98])
-            chart_values = inv[(inv >= low) & (inv <= high)]
-            fig = px.histogram(x=chart_values, nbins=40, color_discrete_sequence=[C_TEAL])
-            fig.update_layout(xaxis_title="Ingresos netos por documento (£)", yaxis_title="Número de documentos")
-            st.plotly_chart(plot_style(fig, 390), use_container_width=True)
-            st.caption("Se visualiza el intervalo entre percentiles 2 y 98 para facilitar la lectura; las cifras globales no excluyen esos extremos.")
-        else:
-            missing_hint("facturas")
+        col3, col4 = st.columns([1, 1])
+        with col3:
+            st.subheader("Clientes identificados con más ingresos")
+            if clientes is not None and not clientes.empty:
+                top = clientes.nlargest(12, "IngresoComercial").copy().sort_values("IngresoComercial")
+                top["Cliente"] = top["CustomerID"].astype("Int64").astype(str)
+                fig = px.bar(top, x="IngresoComercial", y="Cliente", orientation="h", color_discrete_sequence=[C_BLUE])
+                fig.update_layout(xaxis_title="Ingresos comerciales (£)", yaxis_title="ID de cliente")
+                st.plotly_chart(plot_style(fig, 390), use_container_width=True)
+                st.caption("Solo clientes con identificador disponible. Parte del ingreso no tiene CustomerID; no se atribuye a estos clientes.")
+            else:
+                missing_hint("clientes")
+        with col4:
+            st.subheader("Distribución de ingresos por documento")
+            if facturas is not None and not facturas.empty:
+                inv = pd.to_numeric(facturas["Ingresos"], errors="coerce").dropna()
+                # Percentil de visualización para que importes excepcionales no oculten la distribución.
+                low, high = inv.quantile([0.02, 0.98])
+                chart_values = inv[(inv >= low) & (inv <= high)]
+                fig = px.histogram(x=chart_values, nbins=40, color_discrete_sequence=[C_TEAL])
+                fig.update_layout(xaxis_title="Ingresos netos por documento (£)", yaxis_title="Número de documentos")
+                st.plotly_chart(plot_style(fig, 390), use_container_width=True)
+                st.caption("Se visualiza el intervalo entre percentiles 2 y 98 para facilitar la lectura; las cifras globales no excluyen esos extremos.")
+            else:
+                missing_hint("facturas")
 
 elif page == NAV[3]:
     header("Alertas financieras", "Detecta posibles ingresos bajos y distingue objetivos de comportamiento histórico.")
