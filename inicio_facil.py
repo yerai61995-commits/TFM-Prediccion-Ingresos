@@ -42,6 +42,28 @@ def mostrar_inicio_facil(get, gbp, number):
         with b:
             st.metric("Previsión histórica", "Sin datos")
 
+    if previsto is not None and not previsto.empty:
+        fila = previsto.iloc[0]
+        ingreso = pd.to_numeric(pd.Series([fila["IngresoPrevisto"]]), errors="coerce").iloc[0]
+        umbral = pd.to_numeric(
+            pd.Series([fila.get("UmbralAdaptativo")]), errors="coerce"
+        ).iloc[0]
+        if pd.notna(ingreso) and pd.notna(umbral):
+            if ingreso < umbral:
+                st.error(
+                    "**ALERTA HISTÓRICA** — la previsión está por debajo "
+                    "del umbral adaptativo. Entra en «Ver avisos» para revisarla."
+                )
+            else:
+                st.success(
+                    "**SIN ALERTA HISTÓRICA** — la previsión está por encima "
+                    "del umbral adaptativo. Puedes probar otros objetivos en «Ver avisos»."
+                )
+            st.caption(
+                "Estado del ejemplo histórico, no una alarma de actividad actual. "
+                "El objetivo simulado se configura en «Alertas financieras»."
+            )
+
     st.divider()
     st.subheader("Elige lo que quieres hacer")
     st.write("Pulsa uno de estos botones. Solo necesitas elegir una opción.")
