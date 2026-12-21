@@ -400,7 +400,7 @@ if page == "Resumen financiero":
 
 elif page == "Análisis de ingresos":
     from vistas_finanzas import mostrar_analisis_ingresos
-    mostrar_analisis_ingresos(header, gbp, number, plot_style)
+    mostrar_analisis_ingresos(header, gbp, number, plot_style, get)
 
 
 elif page == "Previsión financiera":
