@@ -1,0 +1,97 @@
+"""Pantalla inicial de uso sencillo para Finanzas (v4.2).
+
+No realiza nuevos cálculos predictivos: presenta los resultados históricos ya
+validados y permite entrar a las secciones habituales con un solo clic.
+"""
+import pandas as pd
+import streamlit as st
+
+
+def mostrar_inicio_facil(get, gbp, number):
+    st.title("Hola, ¿qué quieres consultar hoy?")
+    st.write(
+        "Esta herramienta ayuda al departamento financiero a entender los "
+        "ingresos de la empresa y a revisar posibles problemas."
+    )
+    st.info(
+        "Estás viendo un ejemplo académico con ventas históricas de 2010 a 2011, "
+        "expresadas en libras (£). **No son datos actuales ni resultados en directo.**"
+    )
+
+    paises = get("paises", ["Country", "Ingresos (£)"])
+    previsto = get("prevision", ["FechaPrevision", "IngresoPrevisto"])
+
+    st.subheader("Resumen de un vistazo")
+    a, b = st.columns(2)
+    if paises is not None and not paises.empty:
+        importes = pd.to_numeric(paises["Ingresos (£)"], errors="coerce").dropna()
+        with a:
+            st.metric("Ingresos netos del histórico", gbp(importes.sum()) if not importes.empty else "—")
+            st.caption("Ventas netas tras devoluciones; no son beneficios.")
+    else:
+        with a:
+            st.metric("Ingresos netos del histórico", "Sin datos")
+    if previsto is not None and not previsto.empty:
+        fila = previsto.iloc[0]
+        fecha = fila["FechaPrevision"]
+        fecha_texto = fecha.strftime("%d/%m/%Y") if pd.notna(fecha) else "fecha no disponible"
+        with b:
+            st.metric(f"Previsión histórica · {fecha_texto}", gbp(fila["IngresoPrevisto"]))
+            st.caption("Estimación demostrativa, no una previsión de hoy.")
+    else:
+        with b:
+            st.metric("Previsión histórica", "Sin datos")
+
+    st.divider()
+    st.subheader("Elige lo que quieres hacer")
+    st.write("Pulsa uno de estos botones. Solo necesitas elegir una opción.")
+
+    def ir_a(pagina):
+        st.session_state["fi_navegacion_facil_v42"] = pagina
+
+    izquierda, derecha = st.columns(2, gap="large")
+    with izquierda:
+        with st.container(border=True):
+            st.markdown("#### 💷 ¿Cómo van los ingresos?")
+            st.write("Consulta las ventas netas y compara periodos.")
+            st.button(
+                "Ver ingresos", key="inicio_ver_ingresos", type="primary",
+                use_container_width=True, on_click=ir_a, args=("Análisis de ingresos",)
+            )
+        with st.container(border=True):
+            st.markdown("#### 🔔 ¿Hay algo que revisar?")
+            st.write("Comprueba los avisos sobre ingresos bajos.")
+            st.button(
+                "Ver avisos", key="inicio_ver_avisos",
+                use_container_width=True, on_click=ir_a, args=("Alertas financieras",)
+            )
+    with derecha:
+        with st.container(border=True):
+            st.markdown("#### 📦 ¿De dónde llegan los ingresos?")
+            st.write("Descubre qué productos, países y clientes aportan más.")
+            st.button(
+                "Ver mercados y productos", key="inicio_ver_comercial",
+                use_container_width=True, on_click=ir_a, args=("Análisis comercial",)
+            )
+        with st.container(border=True):
+            st.markdown("#### 🧮 ¿Qué ocurriría si…?")
+            st.write("Prueba objetivos y situaciones hipotéticas.")
+            st.button(
+                "Abrir simulador", key="inicio_abrir_simulador",
+                use_container_width=True, on_click=ir_a, args=("Simulador económico",)
+            )
+
+    with st.expander("❓ Ayuda: ¿qué significan estas palabras?"):
+        st.markdown(
+            "**Ingresos netos comerciales:** importe vendido, ajustado por "
+            "devoluciones, según los datos disponibles.\n\n"
+            "**Previsión:** cálculo de lo que podría ingresarse en otra jornada. "
+            "Puede equivocarse.\n\n"
+            "**Aviso:** señal para revisar una situación, no una orden de actuar.\n\n"
+            "**Simulador:** prueba con cifras supuestas, no costes reales."
+        )
+
+    st.caption(
+        "Los detalles técnicos del modelo predictivo se conservan en ⚙️ Ajustes. "
+        "No hace falta conocerlos para consultar los ingresos."
+    )
