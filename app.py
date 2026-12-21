@@ -32,6 +32,10 @@ FILES = {
 }
 NAV = ["Previsión financiera", "Seguimiento de ingresos", "Análisis comercial",
        "Alertas financieras", "Simulador económico", "Monitorización del modelo", "Generador de previsiones"]
+NAV_FINANZAS = ["Resumen financiero", "Análisis de ingresos", "Análisis comercial",
+                "Alertas financieras", "Simulador económico"]
+NAV_TECNICA = ["Seguimiento de ingresos", "Previsión financiera",
+               "Monitorización del modelo", "Generador de previsiones"]
 RF = "Random Forest expansivo"
 MEDIA = "Media de 7 jornadas"
 C_NAVY = "#152A45"
@@ -337,7 +341,24 @@ with st.sidebar:
     st.markdown("### 📈 Financial Intelligence")
     st.caption("TFM · Analítica financiera · v3.1")
     st.divider()
-    page = st.radio("Secciones", NAV, label_visibility="collapsed")
+    if "pagina_finanzas_v4" not in st.session_state:
+        st.session_state["pagina_finanzas_v4"] = "Resumen financiero"
+
+    def _ir_finanzas():
+        st.session_state["pagina_finanzas_v4"] = st.session_state["nav_finanzas_v4"]
+
+    def _ir_modelos():
+        st.session_state["pagina_finanzas_v4"] = st.session_state["nav_modelos_v4"]
+
+    st.caption("GESTIÓN FINANCIERA")
+    st.radio("Secciones financieras", NAV_FINANZAS, key="nav_finanzas_v4",
+             label_visibility="collapsed", on_change=_ir_finanzas)
+    with st.expander("⚙️ Configuración y modelos",
+                     expanded=st.session_state["pagina_finanzas_v4"] in NAV_TECNICA):
+        st.radio("Herramientas predictivas y diagnósticos", NAV_TECNICA,
+                 key="nav_modelos_v4", label_visibility="collapsed",
+                 on_change=_ir_modelos)
+    page = st.session_state["pagina_finanzas_v4"]
     st.divider()
     st.caption("**Fuentes de datos**")
     available = [fname for fname in FILES.values() if (DATA_DIR / fname).is_file()]
@@ -353,7 +374,17 @@ with st.sidebar:
     st.caption("Vistas históricas y generación bajo demanda. No recibe ventas en directo ni reentrena automáticamente.")
 
 
-if page == NAV[0]:
+if page == "Resumen financiero":
+    from vistas_finanzas import mostrar_resumen_financiero
+    mostrar_resumen_financiero(header, gbp, number, plot_style, get, conclusiones_comerciales)
+
+
+elif page == "Análisis de ingresos":
+    from vistas_finanzas import mostrar_analisis_ingresos
+    mostrar_analisis_ingresos(header, gbp, number, plot_style)
+
+
+elif page == "Previsión financiera":
     header("Previsión financiera", "Pronóstico de la siguiente jornada operativa y evaluación histórica.")
     row = prevision_actual()
     if row is not None:
@@ -400,7 +431,7 @@ if page == NAV[0]:
                 st.caption(f"Detectadas {m['vp']} de {m['vp']+m['fn']} jornadas de ingresos bajos. Muestra reducida.")
         st.info("Evaluación retrospectiva exploratoria: TEST se consultó durante el desarrollo. Se requiere validación con datos nuevos antes de una implantación real.")
 
-elif page == NAV[1]:
+elif page == "Seguimiento de ingresos":
     header("Seguimiento de ingresos", "Compara ingresos reales y previstos, identifica desviaciones y periodos difíciles.")
     historico = seguimiento()
     sources = {}
@@ -471,7 +502,7 @@ elif page == NAV[1]:
                     st.download_button("Descargar periodo filtrado", data=df.to_csv(index=False).encode("utf-8-sig"), file_name="seguimiento_filtrado.csv", mime="text/csv")
     st.caption("No se mezclan validación y TEST en una misma métrica. Modelo expansivo: se reentrena con las jornadas anteriores a cada predicción. Resultados históricos, no en directo.")
 
-elif page == NAV[2]:
+elif page == "Análisis comercial":
     vista_comercial = st.radio("Vista comercial", ["Por mes y país", "Acumulada original"], horizontal=True, key="vista_comercial_v31")
     if vista_comercial == "Por mes y país":
         from analisis_comercial import mostrar_analisis_comercial
@@ -553,7 +584,7 @@ elif page == NAV[2]:
             else:
                 missing_hint("facturas")
 
-elif page == NAV[3]:
+elif page == "Alertas financieras":
     header("Alertas financieras", "Detecta posibles ingresos bajos y distingue objetivos de comportamiento histórico.")
     hist = seguimiento()
     if not hist.empty:
@@ -600,7 +631,7 @@ elif page == NAV[3]:
                 st.success(msg + " Sin alerta por este criterio.")
         st.caption("Simulación del 09/12/2011, sin resultado completo confirmado.")
 
-elif page == NAV[4]:
+elif page == "Simulador económico":
     header("Simulador económico", "Compara el coste hipotético de las alertas incorrectas y los riesgos no detectados.")
     hist = seguimiento()
     if not hist.empty:
@@ -629,7 +660,7 @@ elif page == NAV[4]:
             st.markdown("**Decisión empresarial:** comparar el coste potencial de las revisiones innecesarias con el de los riesgos no detectados antes de implantar una política de alertas.")
             st.warning("Los importes son supuestos editables. No representan pérdidas o ahorros reales demostrados ni un análisis de rentabilidad.")
 
-elif page == NAV[5]:
+elif page == "Monitorización del modelo":
     header("Monitorización del modelo", "Revisa el error, el sesgo y los cambios en el comportamiento comercial.")
     hist = seguimiento()
     if not hist.empty:
@@ -682,7 +713,7 @@ elif page == NAV[5]:
     st.info("Seguimiento histórico, no monitorización en tiempo real. La evaluación TEST es retrospectiva y exploratoria; se necesita un histórico nuevo para validar el uso operativo.")
 
 
-elif page == NAV[6]:
+elif page == "Generador de previsiones":
     try:
         from generador_ui import mostrar_generador
     except ImportError as exc:
