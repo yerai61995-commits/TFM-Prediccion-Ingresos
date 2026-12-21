@@ -33,7 +33,7 @@ FILES = {
 NAV = ["Previsión financiera", "Seguimiento de ingresos", "Análisis comercial",
        "Alertas financieras", "Simulador económico", "Monitorización del modelo", "Generador de previsiones"]
 NAV_FINANZAS = ["Resumen financiero", "Análisis de ingresos", "Análisis comercial",
-                "Alertas financieras", "Simulador económico"]
+                "Alertas financieras", "Simulador económico", "⚙️ Ajustes"]
 NAV_TECNICA = ["Seguimiento de ingresos", "Previsión financiera",
                "Monitorización del modelo", "Generador de previsiones"]
 RF = "Random Forest expansivo"
@@ -337,41 +337,60 @@ def prevision_actual():
         return None
     return pred.iloc[0]
 
+st.session_state.setdefault("fi_grafico_preferido", "Columnas")
+st.session_state.setdefault("fi_top_preferido", 10)
+
 with st.sidebar:
     st.markdown("### 📈 Financial Intelligence")
-    st.caption("TFM · Analítica financiera · v3.1")
+    st.caption("Finanzas y Control de Gestión · v4.1 experimental")
     st.divider()
-    if "pagina_finanzas_v4" not in st.session_state:
-        st.session_state["pagina_finanzas_v4"] = "Resumen financiero"
-
-    def _ir_finanzas():
-        st.session_state["pagina_finanzas_v4"] = st.session_state["nav_finanzas_v4"]
-
-    def _ir_modelos():
-        st.session_state["pagina_finanzas_v4"] = st.session_state["nav_modelos_v4"]
-
     st.caption("GESTIÓN FINANCIERA")
-    st.radio("Secciones financieras", NAV_FINANZAS, key="nav_finanzas_v4",
-             label_visibility="collapsed", on_change=_ir_finanzas)
-    with st.expander("⚙️ Configuración y modelos",
-                     expanded=st.session_state["pagina_finanzas_v4"] in NAV_TECNICA):
-        st.radio("Herramientas predictivas y diagnósticos", NAV_TECNICA,
-                 key="nav_modelos_v4", label_visibility="collapsed",
-                 on_change=_ir_modelos)
-    page = st.session_state["pagina_finanzas_v4"]
+    page = st.radio("Secciones", NAV_FINANZAS,
+                    key="fi_navegacion_v41", label_visibility="collapsed")
     st.divider()
     st.caption("**Fuentes de datos**")
     available = [fname for fname in FILES.values() if (DATA_DIR / fname).is_file()]
     st.progress(len(available) / len(FILES))
-    st.caption(f"{len(available)} de {len(FILES)} archivos disponibles")
+    st.caption(f"{len(available)} de {len(FILES)} archivos de análisis disponibles")
     if len(available) < len(FILES):
         missing = [f for f in FILES.values() if f not in available]
         with st.expander("Ver archivos pendientes"):
             for fname in missing:
                 st.caption(f"• {fname}")
     st.divider()
-    st.caption("Datos históricos 2010–2011 · GBP (£) · Empresa ficticia")
-    st.caption("Vistas históricas y generación bajo demanda. No recibe ventas en directo ni reentrena automáticamente.")
+    st.caption("Histórico 2010–2011 · GBP (£) · Empresa ficticia")
+    st.caption("Prototipo exploratorio; no está conectado a datos de ventas actuales.")
+
+
+if page == "⚙️ Ajustes":
+    header("Ajustes", "Preferencias de visualización y herramientas de predicción del TFM.")
+    st.caption("Estas preferencias cambian únicamente cómo se muestran los gráficos y rankings.")
+    izquierda, derecha = st.columns(2)
+
+    def _guardar_grafico():
+        st.session_state["fi_grafico_preferido"] = st.session_state["fi_grafico_widget"]
+
+    def _guardar_top():
+        st.session_state["fi_top_preferido"] = st.session_state["fi_top_widget"]
+
+    with izquierda:
+        preferencia = st.session_state.get("fi_grafico_preferido", "Columnas")
+        st.selectbox("Gráfico de ingresos predeterminado", ["Columnas", "Línea"],
+                     index=0 if preferencia == "Columnas" else 1,
+                     key="fi_grafico_widget", on_change=_guardar_grafico)
+    with derecha:
+        preferencia_top = st.session_state.get("fi_top_preferido", 10)
+        st.selectbox("Cantidad predeterminada en rankings", [5, 10, 15, 20],
+                     index=[5, 10, 15, 20].index(preferencia_top)
+                     if preferencia_top in (5, 10, 15, 20) else 1,
+                     key="fi_top_widget", on_change=_guardar_top)
+
+    st.divider()
+    st.subheader("Previsiones y diagnóstico del modelo")
+    st.caption("Accede a las herramientas originales sin alterar sus métricas académicas.")
+    page = st.selectbox("Selecciona la herramienta", NAV_TECNICA,
+                        key="fi_herramienta_v41")
+    st.divider()
 
 
 if page == "Resumen financiero":
