@@ -52,14 +52,14 @@ def mostrar_inicio_facil(get, gbp, number):
     izquierda, derecha = st.columns(2, gap="large")
     with izquierda:
         with st.container(border=True):
-            st.markdown("#### 💷 ¿Cómo van los ingresos?")
+            st.markdown("#### ¿Cómo van los ingresos?")
             st.write("Consulta las ventas netas y compara periodos.")
             st.button(
                 "Ver ingresos", key="inicio_ver_ingresos", type="primary",
                 use_container_width=True, on_click=ir_a, args=("Análisis de ingresos",)
             )
         with st.container(border=True):
-            st.markdown("#### 🔔 ¿Hay algo que revisar?")
+            st.markdown("#### ¿Hay algo que revisar?")
             st.write("Comprueba los avisos sobre ingresos bajos.")
             st.button(
                 "Ver avisos", key="inicio_ver_avisos",
@@ -67,21 +67,21 @@ def mostrar_inicio_facil(get, gbp, number):
             )
     with derecha:
         with st.container(border=True):
-            st.markdown("#### 📦 ¿De dónde llegan los ingresos?")
+            st.markdown("#### ¿De dónde llegan los ingresos?")
             st.write("Descubre qué productos, países y clientes aportan más.")
             st.button(
                 "Ver mercados y productos", key="inicio_ver_comercial",
                 use_container_width=True, on_click=ir_a, args=("Análisis comercial",)
             )
         with st.container(border=True):
-            st.markdown("#### 🧮 ¿Qué ocurriría si…?")
+            st.markdown("#### ¿Qué ocurriría si…?")
             st.write("Prueba objetivos y situaciones hipotéticas.")
             st.button(
                 "Abrir simulador", key="inicio_abrir_simulador",
                 use_container_width=True, on_click=ir_a, args=("Simulador económico",)
             )
 
-    with st.expander("❓ Ayuda: ¿qué significan estas palabras?"):
+    with st.expander("Ayuda: ¿qué significan estas palabras?"):
         st.markdown(
             "**Ingresos netos comerciales:** importe vendido, ajustado por "
             "devoluciones, según los datos disponibles.\n\n"
@@ -92,6 +92,6 @@ def mostrar_inicio_facil(get, gbp, number):
         )
 
     st.caption(
-        "Los detalles técnicos del modelo predictivo se conservan en ⚙️ Ajustes. "
+        "Los detalles técnicos del modelo predictivo se conservan en Ajustes. "
         "No hace falta conocerlos para consultar los ingresos."
     )
