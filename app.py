@@ -33,7 +33,7 @@ FILES = {
 NAV = ["Previsión financiera", "Seguimiento de ingresos", "Análisis comercial",
        "Alertas financieras", "Simulador económico", "Monitorización del modelo", "Generador de previsiones"]
 NAV_FINANZAS = ["Inicio", "Resumen financiero", "Análisis de ingresos", "Análisis comercial",
-                "Alertas financieras", "Simulador económico", "⚙️ Ajustes"]
+                "Alertas financieras", "Simulador económico", "Ajustes"]
 NAV_TECNICA = ["Seguimiento de ingresos", "Previsión financiera",
                "Monitorización del modelo", "Generador de previsiones"]
 RF = "Random Forest expansivo"
@@ -53,6 +53,9 @@ st.markdown("""
 [data-testid="stSidebar"] [data-testid="stFileUploader"] { background: #FFFFFF; color: #152A45; border-radius: 12px; padding: 8px; }
 [data-testid="stSidebar"] [data-testid="stFileUploader"] * { color: #152A45; }
 [data-testid="stButton"] button { min-height: 52px; font-size: 1.05rem; font-weight: 650; }
+[data-testid="stAlert"] { border-radius: 12px; border-width: 1px; }
+[data-testid="stAlert"] p { font-size: 1.08rem; line-height: 1.5; }
+[data-testid="stRadio"] [role="radiogroup"] label { padding-block: .35rem; }
 [data-testid="stRadio"] label, [data-testid="stSelectbox"] label { font-size: 1rem; }
 [data-testid="stMetricValue"] { font-size: clamp(1.45rem, 3vw, 2.1rem); }
 @media (max-width:640px) {.block-container {padding: 1rem;} .fin-heading {font-size: 1.55rem;} }
@@ -346,8 +349,8 @@ st.session_state.setdefault("fi_grafico_preferido", "Columnas")
 st.session_state.setdefault("fi_top_preferido", 10)
 
 with st.sidebar:
-    st.markdown("### 📈 Financial Intelligence")
-    st.caption("Finanzas y Control de Gestión · v4.2 (en pruebas)")
+    st.markdown("### Financial Intelligence")
+    st.caption("Finanzas y Control de Gestión · v4.3 (en pruebas)")
     st.divider()
     st.caption("GESTIÓN FINANCIERA")
     st.session_state.setdefault("fi_navegacion_facil_v42", "Inicio")
@@ -373,7 +376,7 @@ if page == "Inicio":
     mostrar_inicio_facil(get, gbp, number)
 
 
-if page == "⚙️ Ajustes":
+if page == "Ajustes":
     header("Ajustes", "Preferencias de visualización y herramientas de predicción del TFM.")
     st.caption("Estas preferencias cambian únicamente cómo se muestran los gráficos y rankings.")
     izquierda, derecha = st.columns(2)
@@ -615,51 +618,13 @@ elif page == "Análisis comercial":
                 missing_hint("facturas")
 
 elif page == "Alertas financieras":
-    header("Alertas financieras", "Detecta posibles ingresos bajos y distingue objetivos de comportamiento histórico.")
-    hist = seguimiento()
-    if not hist.empty:
-        df = seleccionar_periodo(hist,"alertas_periodo")
-        if not df.empty:
-            threshold = elegir_umbral(df,"alertas")
-            m = calcular_alertas(df,"IngresoPrevisto",threshold)
-            a,b,c,d = st.columns(4)
-            a.metric("Alertas correctas",number(m["vp"]))
-            b.metric("Falsas alarmas",number(m["fp"]))
-            c.metric("Riesgos no detectados",number(m["fn"]))
-            d.metric("Jornadas normales",number(m["vn"]))
-            a,b,c = st.columns(3)
-            a.metric("Precisión",pct(m["precision"]))
-            b.metric("Sensibilidad",pct(m["sensibilidad"]))
-            c.metric("F1", "—" if m["f1"] is None else number(m["f1"],2))
-            grafico_seguimiento(df,threshold)
-            st.markdown(f"**Lectura para Finanzas:** se detectaron {m['vp']} de {m['vp']+m['fn']} jornadas de ingresos bajos, con {m['fp']} falsas alarmas. Una alerta requiere revisar las causas y la planificación, no recortar gastos automáticamente.")
-            tabla = df[["Fecha","IngresoReal","IngresoPrevisto"]].copy()
-            tabla["Umbral (£)"] = threshold
-            real = tabla["IngresoReal"] < threshold
-            alerta = tabla["IngresoPrevisto"] < threshold
-            tabla["Resultado"] = "Jornada normal"
-            tabla.loc[real & alerta,"Resultado"] = "Alerta correcta"
-            tabla.loc[~real & alerta,"Resultado"] = "Falsa alarma"
-            tabla.loc[real & ~alerta,"Resultado"] = "Riesgo no detectado"
-            st.dataframe(tabla,hide_index=True,use_container_width=True)
-            st.caption("Un indicador indefinido aparece como —. Las métricas se recalculan con el periodo y umbral elegidos. No equivalen a probabilidades futuras.")
-    st.divider()
-    st.subheader("Alerta de la jornada prevista")
-    row = prevision_actual()
-    if row is not None:
-        goal = st.number_input("Objetivo financiero de la jornada prevista (£)", min_value=0.0, value=30000.0, step=1000.0, key="goal_next")
-        a,b,c = st.columns(3)
-        a.metric("Previsión",gbp(row["IngresoPrevisto"]))
-        b.metric("Objetivo simulado",gbp(goal))
-        c.metric("Umbral adaptativo",gbp(row["UmbralAdaptativo"]))
-        for name, limit in [("Objetivo financiero",goal),("Umbral adaptativo",row["UmbralAdaptativo"])]:
-            gap = row["IngresoPrevisto"] - limit
-            msg = f"{name}: desviación prevista {gbp(gap)}."
-            if gap < 0:
-                st.warning(msg + " Revisar la planificación.")
-            else:
-                st.success(msg + " Sin alerta por este criterio.")
-        st.caption("Simulación del 09/12/2011, sin resultado completo confirmado.")
+    from alertas_interactivas import mostrar_alertas_interactivas
+    mostrar_alertas_interactivas(
+        header, seguimiento, seleccionar_periodo, elegir_umbral,
+        calcular_alertas, grafico_seguimiento, prevision_actual,
+        gbp, number, pct,
+    )
+
 
 elif page == "Simulador económico":
     header("Simulador económico", "Compara el coste hipotético de las alertas incorrectas y los riesgos no detectados.")
