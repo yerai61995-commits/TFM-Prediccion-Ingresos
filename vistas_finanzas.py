@@ -29,28 +29,52 @@ def _leer_subido(contenido):
 
 
 def cargar_historico():
-    """Carga una única fuente compartida por ambas vistas, conservando el CSV original privado."""
+    """Carga el Excel local o lo solicita en el centro de la página.
+
+    Si el usuario lo sube, se conserva durante esta sesión de Streamlit
+    para no repetir la carga al cambiar de pantalla.
+    """
     ruta = next((p for p in (RAIZ / "Online Retail.xlsx", RAIZ / "data" / "Online Retail.xlsx")
                  if p.is_file()), None)
     if ruta is not None:
-        st.sidebar.caption("Fuente comercial: Excel original local")
+        st.sidebar.caption("Excel transaccional: disponible localmente")
         try:
             return _leer_local(str(ruta), ruta.stat().st_mtime_ns)
         except (OSError, ValueError, ImportError) as error:
             st.error(f"No se pudo leer el archivo de transacciones: {error}")
             return None
 
-    with st.sidebar.expander("📂 Fuente de datos", expanded=True):
-        st.caption("Carga Online Retail.xlsx para activar filtros por fecha, país y producto.")
-        archivo = st.file_uploader(
-            "Excel comercial", type=["xlsx"], key="fi_excel_compartido_v41"
-        )
-    if archivo is None:
+    contenido = st.session_state.get("fi_excel_bytes_v42")
+    if contenido is None:
+        with st.container(border=True):
+            st.subheader("Activar el análisis interactivo")
+            st.write(
+                "Los 10 archivos CSV de resultados están disponibles, pero no incluyen "
+                "todas las transacciones por fecha. Sube el archivo **Online Retail.xlsx** "
+                "para activar el panel con filtros, gráficos y comparativas."
+            )
+            archivo = st.file_uploader(
+                "Selecciona Online Retail.xlsx",
+                type=["xlsx"],
+                key="fi_excel_carga_principal_v42",
+            )
+            st.caption(
+                "El archivo se procesa en tu sesión de Streamlit; "
+                "no se añade al repositorio de GitHub."
+            )
+            if archivo is not None:
+                contenido = archivo.getvalue()
+                st.session_state["fi_excel_bytes_v42"] = contenido
+    if contenido is None:
         return None
+
     try:
-        return _leer_subido(archivo.getvalue())
+        datos = _leer_subido(contenido)
+        st.caption("Excel original cargado correctamente para esta sesión.")
+        return datos
     except (OSError, ValueError, ImportError) as error:
         st.error(f"No se pudo procesar el Excel: {error}")
+        st.session_state.pop("fi_excel_bytes_v42", None)
         return None
 
 
@@ -204,10 +228,9 @@ def rankings(sub, top, gbp, plot_style):
 
 def _fallback_sin_excel(get, gbp, number, plot_style):
     """Métricas históricas agregadas; evita fingir un filtro de fechas sin el Excel."""
-    st.warning(
-        "Para un dashboard totalmente interactivo por fechas carga **Online Retail.xlsx** "
-        "desde «Fuente de datos» en la barra lateral, o colócalo junto a app.py. "
-        "Mientras tanto se muestra el resumen agregado, sin inventar una serie temporal."
+    st.info(
+        "Mientras no esté disponible el Excel original, puedes explorar los "
+        "ingresos agregados por país, pero no filtrar por fechas."
     )
     paises = get("paises", ["Country", "Ingresos (£)"])
     if paises is None or paises.empty:
@@ -298,14 +321,15 @@ def mostrar_resumen_financiero(header, gbp, number, plot_style, get, conclusione
     )
 
 
-def mostrar_analisis_ingresos(header, gbp, number, plot_style):
+def mostrar_analisis_ingresos(header, gbp, number, plot_style, get):
     header(
         "Análisis de ingresos",
         "Compara periodos, filtra mercados y consulta la evolución histórica sin alterar modelos.",
     )
     datos = cargar_historico()
     if datos is None:
-        st.info("Carga el Excel desde la barra lateral para activar el análisis interactivo.")
+        st.subheader("Exploración disponible sin el Excel")
+        _fallback_sin_excel(get, gbp, number, plot_style)
         return
     df, auditoria = datos
     with st.container(border=True):
