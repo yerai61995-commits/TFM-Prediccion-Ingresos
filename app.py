@@ -32,7 +32,7 @@ FILES = {
 }
 NAV = ["Previsión financiera", "Seguimiento de ingresos", "Análisis comercial",
        "Alertas financieras", "Simulador económico", "Monitorización del modelo", "Generador de previsiones"]
-NAV_FINANZAS = ["Resumen financiero", "Análisis de ingresos", "Análisis comercial",
+NAV_FINANZAS = ["Inicio", "Resumen financiero", "Análisis de ingresos", "Análisis comercial",
                 "Alertas financieras", "Simulador económico", "⚙️ Ajustes"]
 NAV_TECNICA = ["Seguimiento de ingresos", "Previsión financiera",
                "Monitorización del modelo", "Generador de previsiones"]
@@ -49,8 +49,13 @@ st.markdown("""
 .stApp { background: #F5F7FB; color: #152A45; }
 .block-container { padding-top: 1.45rem; max-width: 1450px; }
 [data-testid="stSidebar"] { background: #13243B; }
-[data-testid="stSidebar"] * { color: #E9F0F8 !important; }
-[data-testid="stSidebar"] .stAlert * { color: #152A45 !important; }
+[data-testid="stSidebar"] label, [data-testid="stSidebar"] p { color: #F7FAFF; }
+[data-testid="stSidebar"] [data-testid="stFileUploader"] { background: #FFFFFF; color: #152A45; border-radius: 12px; padding: 8px; }
+[data-testid="stSidebar"] [data-testid="stFileUploader"] * { color: #152A45; }
+[data-testid="stButton"] button { min-height: 52px; font-size: 1.05rem; font-weight: 650; }
+[data-testid="stRadio"] label, [data-testid="stSelectbox"] label { font-size: 1rem; }
+[data-testid="stMetricValue"] { font-size: clamp(1.45rem, 3vw, 2.1rem); }
+@media (max-width:640px) {.block-container {padding: 1rem;} .fin-heading {font-size: 1.55rem;} }
 [data-testid="stMetric"] {
     background: #FFFFFF; border: 1px solid #E3E9F0;
     border-radius: 12px; padding: 18px 18px 14px;
@@ -342,11 +347,12 @@ st.session_state.setdefault("fi_top_preferido", 10)
 
 with st.sidebar:
     st.markdown("### 📈 Financial Intelligence")
-    st.caption("Finanzas y Control de Gestión · v4.1 experimental")
+    st.caption("Finanzas y Control de Gestión · v4.2 (en pruebas)")
     st.divider()
     st.caption("GESTIÓN FINANCIERA")
-    page = st.radio("Secciones", NAV_FINANZAS,
-                    key="fi_navegacion_v41", label_visibility="collapsed")
+    st.session_state.setdefault("fi_navegacion_facil_v42", "Inicio")
+    page = st.radio("¿A dónde quieres ir?", NAV_FINANZAS,
+                    key="fi_navegacion_facil_v42")
     st.divider()
     st.caption("**Fuentes de datos**")
     available = [fname for fname in FILES.values() if (DATA_DIR / fname).is_file()]
@@ -360,6 +366,11 @@ with st.sidebar:
     st.divider()
     st.caption("Histórico 2010–2011 · GBP (£) · Empresa ficticia")
     st.caption("Prototipo exploratorio; no está conectado a datos de ventas actuales.")
+
+
+if page == "Inicio":
+    from inicio_facil import mostrar_inicio_facil
+    mostrar_inicio_facil(get, gbp, number)
 
 
 if page == "⚙️ Ajustes":
