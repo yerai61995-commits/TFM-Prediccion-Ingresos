@@ -1,7 +1,8 @@
-"""Vistas ejecutivas de Finanzas. Análisis descriptivo sin alterar los modelos del TFM.
+"""Vistas financieras interactivas — Financial Intelligence v4.1.
 
-El resumen puede abrirse con los CSV públicos. El detalle temporal necesita
-Online Retail.xlsx, disponible localmente o cargado por el usuario.
+Se apoyan en datos transaccionales reales de UCI Online Retail (2010–2011).
+No modifican las predicciones, el modelo ni los experimentos del TFM.
+El Excel puede estar localmente o cargarse desde la interfaz, sin publicarlo.
 """
 from io import BytesIO
 from pathlib import Path
@@ -10,253 +11,349 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from analisis_comercial import limpiar, TODOS, PAISES, etiqueta
+from analisis_comercial import limpiar, PAISES, etiqueta
 
 RAIZ = Path(__file__).resolve().parent
+AZUL = "#2868A1"
+VERDE = "#16857D"
 
 
-def _excel_local():
-    return next(
-        (p for p in (RAIZ / "Online Retail.xlsx", RAIZ / "data" / "Online Retail.xlsx")
-         if p.is_file()),
-        None,
+@st.cache_data(show_spinner=False)
+def _leer_local(ruta, version):
+    return limpiar(pd.read_excel(ruta, engine="openpyxl"))
+
+
+@st.cache_data(show_spinner=False)
+def _leer_subido(contenido):
+    return limpiar(pd.read_excel(BytesIO(contenido), engine="openpyxl"))
+
+
+def cargar_historico():
+    """Carga una única fuente compartida por ambas vistas, conservando el CSV original privado."""
+    ruta = next((p for p in (RAIZ / "Online Retail.xlsx", RAIZ / "data" / "Online Retail.xlsx")
+                 if p.is_file()), None)
+    if ruta is not None:
+        st.sidebar.caption("Fuente comercial: Excel original local")
+        try:
+            return _leer_local(str(ruta), ruta.stat().st_mtime_ns)
+        except (OSError, ValueError, ImportError) as error:
+            st.error(f"No se pudo leer el archivo de transacciones: {error}")
+            return None
+
+    with st.sidebar.expander("📂 Fuente de datos", expanded=True):
+        st.caption("Carga Online Retail.xlsx para activar filtros por fecha, país y producto.")
+        archivo = st.file_uploader(
+            "Excel comercial", type=["xlsx"], key="fi_excel_compartido_v41"
+        )
+    if archivo is None:
+        return None
+    try:
+        return _leer_subido(archivo.getvalue())
+    except (OSError, ValueError, ImportError) as error:
+        st.error(f"No se pudo procesar el Excel: {error}")
+        return None
+
+
+def controles_filtros(df, prefijo):
+    """Los widgets filtran ingresos, KPIs, rankings y gráficos juntos."""
+    meses = sorted(df["Mes"].unique().tolist())
+    paises = [PAISES] + sorted(df["Country"].unique().tolist())
+    st.markdown("**Explora los datos** · modifica los filtros y todos los resultados se recalcularán.")
+    a, b, c = st.columns([1.5, 1.05, 0.8])
+    with a:
+        intervalo = st.select_slider(
+            "Periodo (mes inicial y final)",
+            options=meses,
+            value=(meses[0], meses[-1]),
+            format_func=etiqueta,
+            key=f"{prefijo}_intervalo",
+        )
+    with b:
+        pais = st.selectbox("País / mercado", paises, key=f"{prefijo}_pais")
+    with c:
+        top = st.selectbox(
+            "Elementos en rankings", [5, 10, 15, 20],
+            index=[5, 10, 15, 20].index(
+                int(st.session_state.get("fi_top_preferido", 10))
+                if int(st.session_state.get("fi_top_preferido", 10)) in (5, 10, 15, 20)
+                else 10
+            ),
+            key=f"{prefijo}_top",
+        )
+    inicio, fin = intervalo
+    sub = df.loc[df["Mes"].between(inicio, fin)]
+    if pais != PAISES:
+        sub = sub.loc[sub["Country"] == pais]
+    return sub, intervalo, pais, top, meses
+
+
+def dibujar_evolucion(sub, plot_style, clave):
+    mensual = (
+        sub.groupby("Mes", as_index=False)["IngresoComercial"].sum()
+        .sort_values("Mes")
+    )
+    mensual["Fecha"] = pd.to_datetime(mensual["Mes"] + "-01")
+    a, b = st.columns(2)
+    with a:
+        granularidad = st.radio(
+            "Agrupación", ["Mes", "Jornada registrada"],
+            horizontal=True, key=f"{clave}_granularidad"
+        )
+    with b:
+        preferencia = st.session_state.get("fi_grafico_preferido", "Columnas")
+        tipo = st.radio(
+            "Gráfico", ["Columnas", "Línea"],
+            horizontal=True,
+            index=0 if preferencia == "Columnas" else 1,
+            key=f"{clave}_grafico",
+        )
+    if granularidad == "Mes":
+        grafico = mensual
+        eje = "Fecha"
+        titulo_eje = "Mes"
+    else:
+        grafico = (
+            sub.assign(Fecha=sub["InvoiceDate"].dt.normalize())
+            .groupby("Fecha", as_index=False)["IngresoComercial"].sum()
+            .sort_values("Fecha")
+        )
+        eje = "Fecha"
+        titulo_eje = "Fecha"
+    labels = {"Fecha": titulo_eje, "IngresoComercial": "Ingresos netos (£)"}
+    if tipo == "Línea":
+        fig = px.line(
+            grafico, x=eje, y="IngresoComercial",
+            labels=labels, markers=True,
+            color_discrete_sequence=[VERDE],
+        )
+    else:
+        fig = px.bar(
+            grafico, x=eje, y="IngresoComercial",
+            labels=labels, color_discrete_sequence=[AZUL],
+        )
+    if granularidad == "Mes":
+        fig.update_xaxes(dtick="M1", tickformat="%m/%Y")
+    st.plotly_chart(plot_style(fig, 355), use_container_width=True)
+    st.caption(
+        "Importes comerciales netos históricos; incluyen devoluciones. "
+        "Las jornadas sin registros no se imputan como cero."
+    )
+    return mensual
+
+
+def metricas_filtradas(sub, gbp, number):
+    ingresos = float(sub["IngresoComercial"].sum())
+    facturas = int(sub["InvoiceNo"].nunique())
+    clientes = int(sub["CustomerID"].nunique())
+    jornadas = int(sub["InvoiceDate"].dt.normalize().nunique())
+    mercados = sub.groupby("Country")["IngresoComercial"].sum()
+    principal = mercados.idxmax() if not mercados.empty else "—"
+    cuota = (mercados.max() / ingresos * 100) if ingresos > 0 else None
+    a, b, c, d = st.columns(4)
+    a.metric("Ingresos netos", gbp(ingresos))
+    b.metric("Documentos de factura", number(facturas))
+    c.metric("Clientes identificados", number(clientes))
+    d.metric("Jornadas con datos", number(jornadas))
+    st.caption(
+        f"Mercado principal del periodo: **{principal}**"
+        + (f" ({number(cuota, 2)} % del ingreso neto)." if cuota is not None else ".")
+        + " Los clientes sin ID no se cuentan. Documentos incluyen cancelaciones."
     )
 
 
-@st.cache_data(show_spinner=False)
-def _cargar_excel_local(ruta, version):
-    datos, auditoria = limpiar(pd.read_excel(ruta, engine="openpyxl"))
-    return datos, auditoria
+def rankings(sub, top, gbp, plot_style):
+    mercados = (
+        sub.groupby("Country", as_index=False)["IngresoComercial"]
+        .sum().sort_values("IngresoComercial", ascending=False)
+    )
+    productos = (
+        sub.loc[~sub["StockCode"].isin(["DOT", "POST"])]
+        .groupby(["StockCode", "Description"], as_index=False)["IngresoComercial"]
+        .sum()
+    )
+    productos = productos.loc[productos["IngresoComercial"] > 0].copy()
+    productos["Producto"] = productos["Description"] + " · " + productos["StockCode"]
+    productos = productos.sort_values("IngresoComercial", ascending=False)
+    a, b = st.columns(2)
+    with a:
+        st.subheader("Ingresos por mercado")
+        top_mercados = mercados.head(top).sort_values("IngresoComercial")
+        if not top_mercados.empty:
+            fig = px.bar(
+                top_mercados, x="IngresoComercial", y="Country",
+                orientation="h", color_discrete_sequence=[AZUL],
+                labels={"IngresoComercial": "Ingresos netos (£)", "Country": ""},
+            )
+            st.plotly_chart(plot_style(fig, 390), use_container_width=True)
+    with b:
+        st.subheader("Productos con mayores ingresos")
+        top_productos = productos.head(top).sort_values("IngresoComercial")
+        if not top_productos.empty:
+            fig = px.bar(
+                top_productos, x="IngresoComercial", y="Producto",
+                orientation="h", color_discrete_sequence=[VERDE],
+                labels={"IngresoComercial": "Ingresos netos (£)", "Producto": ""},
+            )
+            fig.update_yaxes(tickfont=dict(size=10))
+            st.plotly_chart(plot_style(fig, 390), use_container_width=True)
+        else:
+            st.info("No hay productos con importe neto positivo en el periodo.")
+    st.caption("Los portes no se incluyen en el ranking de productos, pero sí en el ingreso neto general.")
+    return mercados, productos
 
 
-@st.cache_data(show_spinner=False)
-def _cargar_excel_subido(contenido):
-    datos, auditoria = limpiar(pd.read_excel(BytesIO(contenido), engine="openpyxl"))
-    return datos, auditoria
-
-
-def _datos_temporales(permitir_subida=False):
-    ruta = _excel_local()
-    archivo = None
-    if ruta is None and permitir_subida:
-        archivo = st.file_uploader(
-            "Cargar Online Retail.xlsx para analizar ingresos por fecha",
-            type=["xlsx"],
-            key="finanzas_ingresos_excel",
-        )
-    if ruta is None and archivo is None:
-        st.info(
-            "La evolución temporal completa necesita Online Retail.xlsx. "
-            "Las métricas consolidadas del resumen siguen disponibles sin ese archivo."
-        )
-        return None
-    try:
-        with st.spinner("Preparando el histórico comercial..."):
-            if ruta is not None:
-                return _cargar_excel_local(str(ruta), ruta.stat().st_mtime_ns)
-            return _cargar_excel_subido(archivo.getvalue())
-    except (OSError, ValueError, ImportError) as error:
-        st.error(f"No se pudo cargar el histórico: {error}")
-        return None
+def _fallback_sin_excel(get, gbp, number, plot_style):
+    """Métricas históricas agregadas; evita fingir un filtro de fechas sin el Excel."""
+    st.warning(
+        "Para un dashboard totalmente interactivo por fechas carga **Online Retail.xlsx** "
+        "desde «Fuente de datos» en la barra lateral, o colócalo junto a app.py. "
+        "Mientras tanto se muestra el resumen agregado, sin inventar una serie temporal."
+    )
+    paises = get("paises", ["Country", "Ingresos (£)"])
+    if paises is None or paises.empty:
+        st.info("No se encontraron datos consolidados.")
+        return
+    paises = paises.copy()
+    paises["Ingresos (£)"] = pd.to_numeric(paises["Ingresos (£)"], errors="coerce")
+    paises = paises.dropna(subset=["Ingresos (£)"])
+    if paises.empty:
+        return
+    total = paises["Ingresos (£)"].sum()
+    opciones = [PAISES] + sorted(paises["Country"].dropna().unique().tolist())
+    pais = st.selectbox("Explorar mercado", opciones, key="fi_agregado_pais")
+    n = st.slider("Número de mercados mostrados", 5, 20, 10, key="fi_agregado_top")
+    cuota = None
+    if pais != PAISES:
+        valor = float(paises.loc[paises["Country"] == pais, "Ingresos (£)"].sum())
+        cuota = (100 * valor / total) if total > 0 else None
+    a, b = st.columns(2)
+    a.metric("Ingresos netos históricos (total)", gbp(total))
+    b.metric(
+        "Participación del país seleccionado",
+        f"{number(cuota, 2)} %" if cuota is not None else "Selecciona un país",
+    )
+    top = paises.nlargest(n, "Ingresos (£)").sort_values("Ingresos (£)")
+    top["Seleccionado"] = top["Country"].eq(pais)
+    fig = px.bar(
+        top, x="Ingresos (£)", y="Country", orientation="h",
+        color="Seleccionado",
+        color_discrete_map={True: VERDE, False: AZUL},
+    )
+    fig.update_layout(showlegend=False)
+    st.plotly_chart(plot_style(fig, 400), use_container_width=True)
+    st.caption("Resumen agregado de todo el histórico, sin posibilidad de segmentar por fecha.")
 
 
 def mostrar_resumen_financiero(header, gbp, number, plot_style, get, conclusiones):
     header(
-        "Resumen financiero",
-        "Visión ejecutiva del ingreso comercial neto, su composición y concentración.",
+        "Panel financiero",
+        "Exploración interactiva de ingresos, clientes, mercados y productos.",
     )
-    paises = get("paises", ["Country", "Ingresos (£)"])
-    productos = get("productos", ["Description", "Ingresos"])
-    facturas = get("facturas", ["InvoiceNo", "Ingresos"])
-    clientes = get("clientes", ["CustomerID", "IngresoComercial"])
-
-    if paises is None or paises.empty:
-        st.warning("No hay datos comerciales consolidados para elaborar el resumen.")
+    datos = cargar_historico()
+    if datos is None:
+        _fallback_sin_excel(get, gbp, number, plot_style)
         return
-
-    mercados = paises.copy()
-    mercados["Ingresos (£)"] = pd.to_numeric(mercados["Ingresos (£)"], errors="coerce")
-    mercados = mercados.dropna(subset=["Ingresos (£)"])
-    if mercados.empty:
-        st.warning("La columna de ingresos por país no contiene valores válidos.")
+    df, auditoria = datos
+    with st.container(border=True):
+        sub, intervalo, pais, top, meses = controles_filtros(df, "fi_panel")
+    if sub.empty:
+        st.warning("No hay operaciones registradas en este periodo y mercado.")
         return
-
-    total = float(mercados["Ingresos (£)"].sum())
-    principal = mercados.loc[mercados["Ingresos (£)"].idxmax()]
-    cuota = float(principal["Ingresos (£)"]) / total * 100 if total > 0 else None
-    n_facturas = facturas["InvoiceNo"].nunique() if facturas is not None else None
-    n_clientes = clientes["CustomerID"].nunique() if clientes is not None else None
-
-    a, b, c, d = st.columns(4)
-    a.metric("Ingresos comerciales netos", gbp(total))
-    b.metric("Documentos de factura", number(n_facturas) if n_facturas is not None else "—")
-    c.metric("Clientes identificados", number(n_clientes) if n_clientes is not None else "—")
-    d.metric(
-        "Cuota del mercado principal",
-        f"{number(cuota, 2)} %" if cuota is not None else "—",
-        help=f"País: {principal['Country']}. Participación sobre ingresos comerciales netos.",
-    )
-    st.caption(
-        "Datos históricos de comercio electrónico (2010–2011), en GBP. "
-        "Los importes netos incluyen devoluciones; no son beneficios, márgenes ni caja. "
-        "Los documentos incluyen cancelaciones. Los clientes sin ID no se cuentan."
-    )
-
-    st.subheader("Evolución mensual de ingresos netos")
-    detalle = _datos_temporales(permitir_subida=False)
-    if detalle is not None:
-        df, _ = detalle
-        mensual = df.groupby("Mes", as_index=False)["IngresoComercial"].sum()
-        mensual["Fecha"] = pd.to_datetime(mensual["Mes"] + "-01")
-        grafico = px.bar(
-            mensual, x="Fecha", y="IngresoComercial",
-            labels={"Fecha": "Mes", "IngresoComercial": "Ingresos netos (£)"},
-            color_discrete_sequence=["#2868A1"],
+    metricas_filtradas(sub, gbp, number)
+    if intervalo[0] == meses[0] or intervalo[1] == meses[-1]:
+        st.info("Los meses de inicio y final del dataset pueden tener cobertura parcial.")
+    st.subheader("Cómo evolucionan los ingresos")
+    mensual = dibujar_evolucion(sub, plot_style, "fi_panel")
+    st.subheader("Qué mercados y productos generan ingresos")
+    mercados, productos = rankings(sub, top, gbp, plot_style)
+    with st.expander("Interpretación financiera y exportación", expanded=True):
+        mayor = mensual.loc[mensual["IngresoComercial"].idxmax()]
+        st.markdown(
+            f"El mes con más ingresos del filtro es **{etiqueta(mayor['Mes'])}**, "
+            f"con **{gbp(mayor['IngresoComercial'])}**."
         )
-        grafico.update_xaxes(dtick="M1", tickformat="%m/%Y")
-        st.plotly_chart(plot_style(grafico, 340), use_container_width=True)
-        st.caption(
-            "Primer y último mes con cobertura potencialmente parcial. "
-            "Los meses sin registros no se convierten en ventas cero."
-        )
-    else:
-        st.caption(
-            "Puedes cargar el Excel original en «Análisis de ingresos» "
-            "para consultar su evolución temporal. No se inventan series mensuales."
-        )
-
-    izquierda, derecha = st.columns(2)
-    with izquierda:
-        st.subheader("Mercados que aportan más ingresos")
-        top = mercados.nlargest(10, "Ingresos (£)").sort_values("Ingresos (£)")
-        grafico = px.bar(
-            top, x="Ingresos (£)", y="Country", orientation="h",
-            color_discrete_sequence=["#2868A1"],
-            labels={"Country": "País"},
-        )
-        st.plotly_chart(plot_style(grafico, 420), use_container_width=True)
-    with derecha:
-        st.subheader("Productos con más ingresos")
-        if productos is not None and not productos.empty:
-            tabla = productos.copy()
-            tabla["Ingresos"] = pd.to_numeric(tabla["Ingresos"], errors="coerce")
-            tabla = tabla.dropna(subset=["Ingresos"])
-            if not tabla.empty:
-                top = tabla.nlargest(10, "Ingresos").sort_values("Ingresos")
-                grafico = px.bar(
-                    top, x="Ingresos", y="Description", orientation="h",
-                    color_discrete_sequence=["#16857D"],
-                    labels={"Ingresos": "Ingresos netos (£)", "Description": "Producto"},
+        if len(mensual) > 1:
+            prev, actual = mensual.iloc[-2], mensual.iloc[-1]
+            if prev["IngresoComercial"] > 0 and prev["Mes"] not in (meses[0], meses[-1]) and actual["Mes"] not in (meses[0], meses[-1]):
+                cambio = (actual["IngresoComercial"] / prev["IngresoComercial"] - 1) * 100
+                st.markdown(
+                    f"Variación entre los últimos dos meses comparables del filtro: "
+                    f"**{number(cambio, 2)} %** ({etiqueta(prev['Mes'])} a {etiqueta(actual['Mes'])})."
                 )
-                grafico.update_yaxes(tickfont=dict(size=10))
-                st.plotly_chart(plot_style(grafico, 420), use_container_width=True)
-                st.caption("El ranking de productos excluye portes; el total general no.")
-        else:
-            st.info("No está disponible el ranking de productos.")
-
-    st.subheader("Lectura ejecutiva para Finanzas")
-    mensajes = conclusiones(paises, productos, facturas, clientes)
-    if mensajes:
-        for mensaje in mensajes:
-            st.markdown(mensaje)
+            else:
+                st.caption("La variación mensual no se presenta cuando la base no es positiva o interviene un mes de borde.")
+        st.caption(
+            "Estos datos no incluyen gastos, rentabilidad ni cobros efectivos. "
+            "La composición por mercado refleja concentración descriptiva, no riesgo causal."
+        )
+        st.download_button(
+            "Descargar ingresos mensuales filtrados (CSV)",
+            data=mensual[["Mes", "IngresoComercial"]].to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+            file_name="ingresos_filtrados.csv", mime="text/csv",
+            key="fi_export_panel",
+        )
     st.caption(
-        "Interpretación descriptiva. No se dispone de gastos, cobros efectivos "
-        "ni de datos recientes para valorar rentabilidad o liquidez."
+        f"Fuente UCI Online Retail · 2010–2011 · {number(auditoria[2])} líneas comerciales "
+        f"tras eliminar {number(auditoria[1])} duplicados exactos y aplicar reglas del TFM."
     )
 
 
 def mostrar_analisis_ingresos(header, gbp, number, plot_style):
     header(
         "Análisis de ingresos",
-        "Explora ingresos comerciales netos históricos por fechas y mercados, sin predicciones.",
+        "Compara periodos, filtra mercados y consulta la evolución histórica sin alterar modelos.",
     )
-    detalle = _datos_temporales(permitir_subida=True)
-    if detalle is None:
+    datos = cargar_historico()
+    if datos is None:
+        st.info("Carga el Excel desde la barra lateral para activar el análisis interactivo.")
         return
-
-    datos, auditoria = detalle
-    meses = sorted(datos["Mes"].unique())
-    if not meses:
-        st.info("No hay periodos comerciales disponibles.")
-        return
-
-    a, b = st.columns([1.2, 1])
-    with a:
-        inicio, fin = st.select_slider(
-            "Intervalo mensual",
-            options=meses,
-            value=(meses[0], meses[-1]),
-            format_func=etiqueta,
-            key="finanzas_intervalo",
-        )
-    with b:
-        pais = st.selectbox(
-            "Mercado",
-            [PAISES] + sorted(datos["Country"].unique().tolist()),
-            key="finanzas_pais_ingresos",
-        )
-
-    sub = datos.loc[datos["Mes"].between(inicio, fin)].copy()
-    if pais != PAISES:
-        sub = sub.loc[sub["Country"] == pais]
+    df, auditoria = datos
+    with st.container(border=True):
+        sub, intervalo, pais, top, meses = controles_filtros(df, "fi_ingresos")
     if sub.empty:
-        st.info("Sin transacciones registradas para estos filtros. No se imputan ceros.")
+        st.warning("No hay transacciones para los filtros seleccionados.")
         return
-
-    ingresos = float(sub["IngresoComercial"].sum())
-    n_documentos = sub["InvoiceNo"].nunique()
-    n_clientes = sub["CustomerID"].nunique()
-    n_jornadas = sub["InvoiceDate"].dt.normalize().nunique()
-
-    a, b, c, d = st.columns(4)
-    a.metric("Ingresos netos del periodo", gbp(ingresos))
-    b.metric("Documentos", number(n_documentos))
-    c.metric("Clientes identificados", number(n_clientes))
-    d.metric("Jornadas con registros", number(n_jornadas))
-    st.caption(
-        f"{number(auditoria[2])} líneas comerciales tras limpieza del fichero completo. "
-        "Se incluyen devoluciones y cancelaciones. "
-        "Los resultados no representan beneficios ni cobros efectivos."
-    )
-    if inicio == meses[0] or fin == meses[-1]:
-        st.warning(
-            "El primer y último mes del histórico pueden estar incompletos; "
-            "no interpretes sus diferencias como crecimiento empresarial confirmado."
-        )
-
-    mensual = sub.groupby("Mes", as_index=False)["IngresoComercial"].sum()
-    mensual["Fecha"] = pd.to_datetime(mensual["Mes"] + "-01")
-    st.subheader("Evolución mensual")
-    fig = px.bar(
-        mensual, x="Fecha", y="IngresoComercial",
-        labels={"Fecha": "Mes", "IngresoComercial": "Ingresos netos (£)"},
-        color_discrete_sequence=["#2868A1"],
-    )
-    fig.update_xaxes(dtick="M1", tickformat="%m/%Y")
-    st.plotly_chart(plot_style(fig, 360), use_container_width=True)
-
-    st.subheader("Evolución por jornada registrada")
-    diario = (
-        sub.assign(Fecha=sub["InvoiceDate"].dt.normalize())
-        .groupby("Fecha", as_index=False)["IngresoComercial"].sum()
-    )
-    fig = px.line(
-        diario, x="Fecha", y="IngresoComercial",
-        labels={"Fecha": "Fecha", "IngresoComercial": "Ingresos netos (£)"},
-        color_discrete_sequence=["#16857D"],
-    )
-    st.plotly_chart(plot_style(fig, 350), use_container_width=True)
-    st.caption(
-        "Las jornadas sin registros no se presuponen de ingreso cero. "
-        "Las curvas describen importes históricos; no son predicciones."
-    )
-
-    with st.expander("Detalle mensual y trazabilidad"):
+    metricas_filtradas(sub, gbp, number)
+    if intervalo[0] == meses[0] or intervalo[1] == meses[-1]:
+        st.warning("Los meses de borde pueden estar incompletos; evita atribuirles un crecimiento real.")
+    st.subheader("Evolución y comparativa")
+    mensual = dibujar_evolucion(sub, plot_style, "fi_ingresos")
+    with st.expander("Comparar dos meses del mercado seleccionado"):
+        posibles = mensual["Mes"].tolist()
+        if len(posibles) >= 2:
+            a, b = st.columns(2)
+            with a:
+                mes_a = st.selectbox("Mes de referencia", posibles, index=0, format_func=etiqueta, key="fi_comparar_a")
+            with b:
+                mes_b = st.selectbox("Mes que quieres comparar", posibles, index=len(posibles)-1, format_func=etiqueta, key="fi_comparar_b")
+            valores = mensual.set_index("Mes")["IngresoComercial"]
+            base, actual = float(valores.loc[mes_a]), float(valores.loc[mes_b])
+            st.metric("Ingreso de referencia", gbp(base))
+            st.metric("Ingreso comparado", gbp(actual))
+            if mes_a == mes_b:
+                st.info("Elige dos meses distintos.")
+            elif (mes_a in (meses[0], meses[-1]) or mes_b in (meses[0], meses[-1])):
+                st.warning("Alguno de los meses corresponde a una cobertura parcial: variación no calculada.")
+            elif base <= 0:
+                st.warning("La variación porcentual no se calcula con base no positiva.")
+            else:
+                st.metric("Variación entre meses", f"{number((actual/base-1)*100, 2)} %")
+        else:
+            st.info("Selecciona un intervalo con al menos dos meses registrados.")
+    st.subheader("Desglose de ingresos")
+    rankings(sub, top, gbp, plot_style)
+    with st.expander("Tabla y exportación"):
         tabla = mensual[["Mes", "IngresoComercial"]].rename(
             columns={"Mes": "Periodo", "IngresoComercial": "Ingresos netos (£)"}
         )
         st.dataframe(tabla, hide_index=True, use_container_width=True)
-        st.caption(
-            "Fuente: Online Retail (UCI), reglas de limpieza del proyecto. "
-            "Las transacciones pueden incluir importes negativos por devoluciones."
+        st.download_button(
+            "Descargar tabla (CSV)",
+            data=tabla.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+            file_name="analisis_ingresos.csv", mime="text/csv",
+            key="fi_export_ingresos",
         )
+    st.caption(
+        "Datos históricos, no actuales. Los días sin registros no son ceros. "
+        "Los importes netos no representan beneficios ni caja."
+    )
