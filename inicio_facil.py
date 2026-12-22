@@ -83,8 +83,12 @@ def mostrar_inicio_facil(get, gbp, number):
     st.subheader("Elige lo que quieres hacer")
     st.write("Pulsa uno de estos botones. Solo necesitas elegir una opción.")
 
-    def ir_a(pagina):
+    def ir_a(pagina, seccion=None):
         st.session_state["fi_navegacion_facil_v42"] = pagina
+        if pagina == "Análisis financiero" and seccion is not None:
+            st.session_state["fi_finanzas_v5_section"] = seccion
+        if pagina == "Alertas financieras" and seccion is not None:
+            st.session_state["fi_alertas_v5_section"] = seccion
 
     izquierda, derecha = st.columns(2, gap="large")
     with izquierda:
@@ -93,14 +97,16 @@ def mostrar_inicio_facil(get, gbp, number):
             st.write("Consulta las ventas netas y compara periodos.")
             st.button(
                 "Ver ingresos", key="inicio_ver_ingresos", type="primary",
-                use_container_width=True, on_click=ir_a, args=("Análisis de ingresos",)
+                use_container_width=True, on_click=ir_a,
+                args=("Análisis financiero", "Evolución y comparaciones")
             )
         with st.container(border=True):
             st.markdown("#### ¿Hay algo que revisar?")
             st.write("Comprueba los avisos sobre ingresos bajos.")
             st.button(
                 "Ver avisos", key="inicio_ver_avisos",
-                use_container_width=True, on_click=ir_a, args=("Alertas financieras",)
+                use_container_width=True, on_click=ir_a,
+                args=("Alertas financieras", "Comprobar alertas")
             )
     with derecha:
         with st.container(border=True):
@@ -108,14 +114,16 @@ def mostrar_inicio_facil(get, gbp, number):
             st.write("Descubre qué productos, países y clientes aportan más.")
             st.button(
                 "Ver mercados y productos", key="inicio_ver_comercial",
-                use_container_width=True, on_click=ir_a, args=("Análisis comercial",)
+                use_container_width=True, on_click=ir_a,
+                args=("Análisis financiero", "Mercados y productos")
             )
         with st.container(border=True):
             st.markdown("#### ¿Qué ocurriría si…?")
             st.write("Prueba objetivos y situaciones hipotéticas.")
             st.button(
                 "Abrir simulador", key="inicio_abrir_simulador",
-                use_container_width=True, on_click=ir_a, args=("Simulador económico",)
+                use_container_width=True, on_click=ir_a,
+                args=("Alertas financieras", "Impacto económico")
             )
 
     with st.expander("Ayuda: ¿qué significan estas palabras?"):
@@ -129,6 +137,6 @@ def mostrar_inicio_facil(get, gbp, number):
         )
 
     st.caption(
-        "Puedes consultar previsiones en el menú principal. Los detalles técnicos del modelo siguen en Ajustes. "
-        "No hace falta conocerlos para consultar los ingresos."
+        "La aplicación presenta los datos financieros y previsiones sin requerir "
+        "conocimientos técnicos. Las métricas de precisión se explican cuando las necesitas."
     )
