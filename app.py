@@ -372,8 +372,7 @@ with st.sidebar:
 # Las opciones secundarias quedan dentro de su área de trabajo,
 # sin multiplicar las páginas principales del menú.
 if page == "Análisis financiero":
-    st.title("Análisis financiero")
-    st.write("Consulta los ingresos y descubre cómo han evolucionado.")
+    st.caption("Análisis financiero · elige qué quieres consultar")
     st.session_state.setdefault("fi_finanzas_v5_section", OPCIONES_FINANZAS[0])
     seccion = st.radio(
         "¿Qué deseas analizar?", OPCIONES_FINANZAS,
@@ -386,8 +385,7 @@ if page == "Análisis financiero":
     }[seccion]
 
 elif page == "Alertas financieras":
-    st.title("Alertas financieras")
-    st.write("Comprueba los avisos y prueba qué impacto pueden tener.")
+    st.caption("Alertas financieras · elige una opción")
     st.session_state.setdefault("fi_alertas_v5_section", OPCIONES_ALERTAS[0])
     seccion = st.radio(
         "¿Qué quieres hacer?", OPCIONES_ALERTAS,
