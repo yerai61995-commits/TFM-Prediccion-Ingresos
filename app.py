@@ -30,12 +30,9 @@ FILES = {
     "facturas": "finanzas_facturas.csv",
     "clientes": "finanzas_clientes.csv",
 }
-NAV = ["Previsión financiera", "Seguimiento de ingresos", "Análisis comercial",
-       "Alertas financieras", "Simulador económico", "Monitorización del modelo", "Generador de previsiones"]
-NAV_FINANZAS = ["Inicio", "Previsiones", "Resumen financiero", "Análisis de ingresos",
-                "Análisis comercial", "Alertas financieras", "Simulador económico", "Ajustes"]
-NAV_TECNICA = ["Seguimiento de ingresos", "Previsión financiera",
-               "Monitorización del modelo", "Generador de previsiones"]
+NAV_FINANZAS = ["Inicio", "Previsiones", "Análisis financiero", "Alertas financieras"]
+OPCIONES_FINANZAS = ["Situación general", "Evolución y comparaciones", "Mercados y productos"]
+OPCIONES_ALERTAS = ["Comprobar alertas", "Impacto económico"]
 RF = "Random Forest expansivo"
 MEDIA = "Media de 7 jornadas"
 C_NAVY = "#152A45"
@@ -50,6 +47,8 @@ st.markdown("""
 .block-container { padding-top: 1.45rem; max-width: 1450px; }
 [data-testid="stSidebar"] { background: #13243B; }
 [data-testid="stSidebar"] label, [data-testid="stSidebar"] p { color: #F7FAFF; }
+[data-testid="stSidebar"] h3 { color: #FFFFFF !important; font-size: 1.36rem; }
+[data-testid="stSidebar"] h3, [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] strong { letter-spacing: 0.01em; }
 [data-testid="stSidebar"] [data-testid="stFileUploader"] { background: #FFFFFF; color: #152A45; border-radius: 12px; padding: 8px; }
 [data-testid="stSidebar"] [data-testid="stFileUploader"] * { color: #152A45; }
 [data-testid="stButton"] button { min-height: 52px; font-size: 1.05rem; font-weight: 650; }
@@ -350,25 +349,52 @@ st.session_state.setdefault("fi_top_preferido", 10)
 
 with st.sidebar:
     st.markdown("### Financial Intelligence")
-    st.caption("Finanzas y Control de Gestión · v4.4 (en pruebas)")
+    st.caption("Finanzas y Control de Gestión")
     st.divider()
-    st.caption("GESTIÓN FINANCIERA")
     st.session_state.setdefault("fi_navegacion_facil_v42", "Inicio")
-    page = st.radio("¿A dónde quieres ir?", NAV_FINANZAS,
-                    key="fi_navegacion_facil_v42")
+    if st.session_state["fi_navegacion_facil_v42"] not in NAV_FINANZAS:
+        st.session_state["fi_navegacion_facil_v42"] = "Inicio"
+    page = st.radio(
+        "¿Qué quieres consultar?", NAV_FINANZAS,
+        key="fi_navegacion_facil_v42"
+    )
     st.divider()
-    st.caption("**Fuentes de datos**")
-    available = [fname for fname in FILES.values() if (DATA_DIR / fname).is_file()]
-    st.progress(len(available) / len(FILES))
-    st.caption(f"{len(available)} de {len(FILES)} archivos de análisis disponibles")
-    if len(available) < len(FILES):
-        missing = [f for f in FILES.values() if f not in available]
-        with st.expander("Ver archivos pendientes"):
-            for fname in missing:
-                st.caption(f"• {fname}")
-    st.divider()
-    st.caption("Histórico 2010–2011 · GBP (£) · Empresa ficticia")
-    st.caption("Prototipo exploratorio; no está conectado a datos de ventas actuales.")
+    st.caption("Demostración histórica 2010–2011 · Libras (£)")
+    with st.expander("Comprobar archivos disponibles"):
+        available = [fname for fname in FILES.values() if (DATA_DIR / fname).is_file()]
+        st.write(f"{len(available)} de {len(FILES)} archivos de análisis encontrados.")
+        if len(available) < len(FILES):
+            for fname in FILES.values():
+                if fname not in available:
+                    st.caption(f"Falta: {fname}")
+
+
+# Las opciones secundarias quedan dentro de su área de trabajo,
+# sin multiplicar las páginas principales del menú.
+if page == "Análisis financiero":
+    st.title("Análisis financiero")
+    st.write("Consulta los ingresos y descubre cómo han evolucionado.")
+    st.session_state.setdefault("fi_finanzas_v5_section", OPCIONES_FINANZAS[0])
+    seccion = st.radio(
+        "¿Qué deseas analizar?", OPCIONES_FINANZAS,
+        key="fi_finanzas_v5_section", horizontal=True
+    )
+    page = {
+        "Situación general": "Resumen financiero",
+        "Evolución y comparaciones": "Análisis de ingresos",
+        "Mercados y productos": "Análisis comercial",
+    }[seccion]
+
+elif page == "Alertas financieras":
+    st.title("Alertas financieras")
+    st.write("Comprueba los avisos y prueba qué impacto pueden tener.")
+    st.session_state.setdefault("fi_alertas_v5_section", OPCIONES_ALERTAS[0])
+    seccion = st.radio(
+        "¿Qué quieres hacer?", OPCIONES_ALERTAS,
+        key="fi_alertas_v5_section", horizontal=True
+    )
+    if seccion == "Impacto económico":
+        page = "Simulador económico"
 
 
 if page == "Inicio":
@@ -379,37 +405,6 @@ if page == "Inicio":
 if page == "Previsiones":
     from previsiones_faciles import mostrar_previsiones
     mostrar_previsiones(get, gbp)
-
-
-if page == "Ajustes":
-    header("Ajustes", "Preferencias de visualización y herramientas de predicción del TFM.")
-    st.caption("Estas preferencias cambian únicamente cómo se muestran los gráficos y rankings.")
-    izquierda, derecha = st.columns(2)
-
-    def _guardar_grafico():
-        st.session_state["fi_grafico_preferido"] = st.session_state["fi_grafico_widget"]
-
-    def _guardar_top():
-        st.session_state["fi_top_preferido"] = st.session_state["fi_top_widget"]
-
-    with izquierda:
-        preferencia = st.session_state.get("fi_grafico_preferido", "Columnas")
-        st.selectbox("Gráfico de ingresos predeterminado", ["Columnas", "Línea"],
-                     index=0 if preferencia == "Columnas" else 1,
-                     key="fi_grafico_widget", on_change=_guardar_grafico)
-    with derecha:
-        preferencia_top = st.session_state.get("fi_top_preferido", 10)
-        st.selectbox("Cantidad predeterminada en rankings", [5, 10, 15, 20],
-                     index=[5, 10, 15, 20].index(preferencia_top)
-                     if preferencia_top in (5, 10, 15, 20) else 1,
-                     key="fi_top_widget", on_change=_guardar_top)
-
-    st.divider()
-    st.subheader("Previsiones y diagnóstico del modelo")
-    st.caption("Accede a las herramientas originales sin alterar sus métricas académicas.")
-    page = st.selectbox("Selecciona la herramienta", NAV_TECNICA,
-                        key="fi_herramienta_v41")
-    st.divider()
 
 
 if page == "Resumen financiero":
