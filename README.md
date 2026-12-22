@@ -6,21 +6,23 @@
 **Autor:** Yerai Marín Segura  
 **Tecnologías:** Python · Pandas · NumPy · Scikit-learn · SHAP · Matplotlib · Plotly · Google Colab · Streamlit · GitHub
 
-Prototipo de previsión de ingresos comerciales y alerta temprana para Finanzas y Control de Gestión de una empresa de comercio electrónico simulada. Los datos son históricos (2010–2011), están expresados en GBP y los resultados no constituyen asesoramiento financiero ni una validación para producción.
+Este proyecto nació de una pregunta práctica: si estuviera trabajando para el departamento financiero de una empresa, ¿cómo podría utilizar sus ventas anteriores para estimar los ingresos de la próxima jornada? Mi respuesta fue construir un modelo predictivo y una aplicación que permitiera consultar sus resultados y revisar posibles alertas. Trabajo con datos históricos de comercio electrónico (2010–2011), en libras esterlinas; no es una herramienta conectada a ventas actuales ni un sistema validado para producción.
 
 ---
 
 ## 1. Problema empresarial y finalidad
 
-La variabilidad de los ingresos dificulta la planificación financiera a corto plazo. El objetivo es estimar los ingresos netos comerciales de la siguiente jornada operativa, identificar posibles jornadas de ingresos bajos y facilitar la revisión preventiva de la planificación. El usuario es el responsable financiero, quien mantiene la decisión final. El sistema responde a cinco preguntas: cuánto se espera ingresar, qué error histórico tiene la previsión, qué desviaciones se producen, de dónde proceden los ingresos y qué utilidad potencial tienen las alertas. No se predicen beneficios, márgenes ni caja: no se dispone de gastos ni cobros efectivos.
+Planteé el proyecto como un encargo de una empresa ficticia a su departamento financiero. No quería limitarme a entrenar un algoritmo y presentar un número: la previsión debía servir para anticipar jornadas de ingresos bajos y ayudar a decidir qué revisar. Por eso también incorporé el seguimiento de errores, el análisis comercial y las alertas.
+
+Mi pregunta principal es **cuánto podría ingresar la empresa en la siguiente jornada operativa**. A partir de ahí surgen otras: ¿hasta qué punto puedo confiar en esa cifra?, ¿cuándo debería saltar un aviso?, ¿qué información sobre países, productos y clientes ayuda a comprender los ingresos? La decisión siempre sería de la persona responsable de Finanzas. El histórico no contiene los gastos ni los cobros reales, así que aquí no intento predecir beneficios, márgenes o tesorería.
 
 ---
 
 ## 2. Datos, auditoría y preparación
 
-La fuente es [Online Retail, UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/352/online+retail). El archivo `Online Retail.xlsx` contiene 541.909 líneas de transacciones y ocho campos: InvoiceNo, StockCode, Description, Quantity, InvoiceDate, UnitPrice, CustomerID y Country. Las facturas y los productos permiten identificar actividad comercial; las cantidades y precios construyen los ingresos; la fecha permite agrupar la serie; el cliente y el país sirven para el análisis descriptivo y para ensayar variables históricas adicionales.
+Para poder comparar alternativas necesitaba transacciones reales, no números inventados. Elegí [Online Retail, UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/352/online+retail). Su archivo `Online Retail.xlsx` tiene **541.909 registros** y ocho campos: InvoiceNo, StockCode, Description, Quantity, InvoiceDate, UnitPrice, CustomerID y Country. Con fecha, cantidades y precios construí los ingresos por jornada. Utilicé las demás columnas para revisar la actividad comercial y estudiar si aportaban información adicional.
 
-Se auditaron nulos, cancelaciones, duplicados y operaciones extraordinarias. Se retiraron 5.268 duplicados exactos (una hipótesis de calidad de datos, no una certeza de que fueran transacciones erróneas). La regla comercial final conserva cantidades con signo y precios positivos, excluye AMAZONFEE, BANK CHARGES y CRUK, mantiene descuentos y devoluciones y no elimina registros por carecer de CustomerID. Los portes se excluyen únicamente del ranking de productos, no del total. El importe de cada línea es Quantity × UnitPrice; la suma por fecha constituye la variable objetivo.
+La primera dificultad fue decidir qué significaba realmente «ingreso comercial» en estos datos. Revisé nulos, duplicados, devoluciones, cancelaciones y conceptos que no eran ventas habituales. Retiré **5.268 duplicados exactos**, sabiendo que eliminar filas idénticas es una decisión de limpieza, no una prueba de que todas fueran errores. Conservé las cantidades negativas, los descuentos y las devoluciones, porque también afectan al ingreso neto. Mantuve las operaciones sin CustomerID y excluí los códigos AMAZONFEE, BANK CHARGES y CRUK, además de precios no positivos. Solo retiré los portes del ranking de productos, no del total. Para cada línea calculé `Quantity × UnitPrice` y después sumé por jornada.
 
 | Etapa | Registros |
 |---|---:|
@@ -31,19 +33,19 @@ Se auditaron nulos, cancelaciones, duplicados y operaciones extraordinarias. Se 
 | Jornadas tras excluir el último día potencialmente incompleto | 304 |
 | Observaciones con variables históricas disponibles | 297 |
 
-La última fecha (09/12/2011) termina aproximadamente al mediodía y se excluye de la serie de entrenamiento por posible falta de cobertura. Los días sin registros no se imputan como ingresos cero porque se desconoce si hubo cierre o falta de información. Las primeras siete jornadas aportan contexto para las variables históricas, pero no son observaciones de entrenamiento con todas las variables disponibles.
+También tomé una decisión importante sobre el calendario. El **09/12/2011** parece incompleto porque el registro termina aproximadamente al mediodía; por prudencia lo excluí de la serie usada para entrenar y evaluar, aunque permanece en el análisis comercial global. Tampoco convertí los días sin registros en ceros: no puedo asegurar que fueran jornadas de actividad sin ingresos. Las primeras siete jornadas sirven para construir variables históricas, por eso no todas las fechas disponibles pueden utilizarse para entrenar.
 
-El análisis comercial comprende 9.984.760,64 £ de ingresos netos históricos, 23.710 documentos de factura (incluidas cancelaciones) y 4.371 clientes identificados. Reino Unido concentra el 84,39 % del ingreso, un indicador descriptivo de concentración comercial, no de riesgo causal. Estos indicadores descriptivos comprenden el conjunto comercial completo, incluida la última jornada registrada.
+Después de la limpieza, el análisis descriptivo de todo el histórico comercial sumó **9.984.760,64 £**, con **23.710 documentos de factura** (incluidas cancelaciones) y **4.371 clientes identificados**. Me llamó la atención la concentración en Reino Unido: representa el **84,39 %** del ingreso. Es útil para plantear preguntas de negocio, aunque por sí solo no demuestra un riesgo ni explica sus causas.
 
 ---
 
 ## 3. Modelización y estrategia de evaluación
 
-Se trata de una regresión sobre una serie temporal: la variable objetivo es un importe numérico diario. Se utilizan seis variables predictoras disponibles antes de la jornada: día de semana, mes, ingresos de las jornadas anteriores 1, 2 y 7 y media de las siete anteriores. Las variables desplazadas y la media con `shift(1)` evitan usar el ingreso de la jornada que se predice. Las jornadas se refieren a registros operativos, no necesariamente a días naturales consecutivos.
+Como quiero estimar una cantidad de dinero, enfoqué el problema como una **regresión sobre datos ordenados en el tiempo**. Usé seis variables que se conocen antes de la jornada: día de la semana, mes, ingreso de las jornadas anteriores 1, 2 y 7, y media de las siete jornadas anteriores. Preparé estas últimas con desplazamientos como `shift(1)`, para no introducir por error información del día que estaba intentando predecir. Aquí «jornada» significa día con registros, no necesariamente un día natural consecutivo.
 
-La partición es cronológica: 207 observaciones de entrenamiento, 45 de validación y 45 de TEST. No se barajan fechas. Se evalúan predicciones de un paso, utilizando los ingresos anteriores cuando ya se conocen. TEST fue consultado durante el desarrollo y las mejoras posteriores son exploratorias: no es una evaluación independiente intacta.
+Separé las fechas en **207 jornadas de entrenamiento, 45 de validación y 45 de TEST**. No las mezclé al azar: quería comprobar qué ocurría cuando el sistema debía pronosticar periodos posteriores a los que había visto. En cada predicción de un paso se incorporaban los ingresos anteriores cuando ya eran conocidos. Debo reconocer una limitación: durante la investigación consulté TEST y utilicé lo aprendido para seguir mejorando el sistema. Por eso lo presento como una evaluación retrospectiva exploratoria, no como una prueba independiente intacta.
 
-Los modelos de referencia son la última jornada y la media de siete jornadas. Se comparan con regresión lineal, Random Forest y una red neuronal MLP con escalado en pipeline. La regresión lineal aporta una referencia paramétrica; Random Forest permite captar relaciones no lineales; la MLP explora una alternativa de mayor complejidad con un histórico reducido.
+No empecé directamente con Random Forest. Primero establecí referencias sencillas —la última jornada y la media de siete jornadas— y después probé regresión lineal, Random Forest y una red neuronal MLP con escalado. Compararlos tenía sentido: si un algoritmo complejo no consigue mejorar una media reciente, no aporta valor solo por ser más sofisticado.
 
 | Modelo inicial | MAE en validación (£) |
 |---|---:|
@@ -54,17 +56,17 @@ Los modelos de referencia son la última jornada y la media de siete jornadas. S
 | MLP | 16.934,46 |
 | Random Forest comercial (18 variables) | 11.900,37 |
 
-Se investigaron doce variables comerciales adicionales: valores previos y medias de siete jornadas para número de facturas, productos distintos, unidades netas, clientes identificados e ingresos de Reino Unido y otros países. El modelo ampliado no mejoró el MAE con las configuraciones ensayadas. Country se mantiene para el análisis comercial; este experimento no demuestra que el país o cada variable adicional sean inútiles por separado.
+También probé ampliar el modelo con **doce variables comerciales**: información anterior y medias de siete jornadas sobre facturas, productos distintos, unidades netas, clientes identificados e ingresos de Reino Unido frente a otros países. En las configuraciones ensayadas, estas variables no mejoraron el MAE. Decidí no incorporarlas al modelo principal. Esto no significa que `Country` o las demás variables no sirvan para otros análisis; de hecho, las aprovecho para describir la actividad comercial.
 
-Se realizó GridSearchCV con cuatro divisiones TimeSeriesSplit dentro de entrenamiento, explorando profundidad máxima (3, 5, sin límite), mínimo de muestras por hoja (2, 3, 5) y proporción de variables candidatas (1,0 y 0,7), con 100 árboles: 18 configuraciones por conjunto y 144 ajustes de validación cruzada en total, además de los reajustes finales. El RF original optimizado obtuvo un MAE de 11.485,42 £ y el comercial optimizado 12.572,62 £ en validación externa. No mejoraron las configuraciones iniciales. Se conserva RF con 100 árboles, profundidad 5, mínimo de 3 muestras por hoja, max_features=1,0 y random_state=42.
+Para comprobar si la diferencia se debía a los parámetros realicé una búsqueda con `GridSearchCV` y cuatro divisiones `TimeSeriesSplit` dentro del entrenamiento: profundidad máxima de 3, 5 o sin límite; mínimo de 2, 3 o 5 muestras por hoja; y proporción de variables de 1,0 o 0,7, con 100 árboles. Fueron **18 configuraciones por conjunto y 144 ajustes** de validación cruzada, además de los reajustes finales. El RF original optimizado obtuvo **11.485,42 £ de MAE** y el comercial optimizado **12.572,62 £** en validación externa: ninguno mejoró su configuración inicial. Conservé 100 árboles, profundidad 5, mínimo 3 muestras por hoja, `max_features=1,0` y `random_state=42`.
 
 ---
 
 ## 4. Diagnóstico y adaptación temporal
 
-En TEST el RF inicial elevó su MAE hasta 18.881,76 £ frente a 14.039,75 £ de la media de siete jornadas. Los ingresos medios aumentaron de 26.374,29 £ en entrenamiento a 38.080,00 £ en validación y 53.699,44 £ en TEST. Se observa un cambio de distribución del objetivo; no se puede demostrar estacionalidad anual ni su causa con este histórico. Los árboles tienen dificultades para extrapolar fuera del rango aprendido.
+Aquí apareció el problema que más cambió el proyecto. El Random Forest inicial parecía competitivo en validación, pero en TEST su MAE subió a **18.881,76 £**, mientras que la media de siete jornadas se quedaba en **14.039,75 £**. Revisé los periodos y observé que el ingreso medio había pasado de **26.374,29 £** en entrenamiento a **38.080,00 £** en validación y **53.699,44 £** en TEST. Había un cambio de distribución que dificultaba las predicciones. Los árboles no extrapolan fácilmente a importes alejados de lo que han aprendido. Con un histórico de aproximadamente un año no puedo atribuir ese cambio a una estacionalidad anual ni asegurar su causa.
 
-Se compararon tres estrategias adaptativas mediante simulación walk-forward: ventana expansiva, ventana móvil de 90 jornadas y modelo híbrido que aprende residuos respecto a la media de siete jornadas. La ventana expansiva incorpora cada observación después de predecirla y conocer su resultado real. La móvil restringe el entrenamiento al histórico reciente; la híbrida aprende ajustes a la referencia. Los valores de las ventanas son elecciones experimentales.
+En lugar de quedarme con el primer modelo, probé tres maneras de adaptarlo a la evolución temporal: una ventana **expansiva**, otra **móvil de 90 jornadas** y un enfoque **híbrido** que ajusta los errores de la media de siete jornadas. Las comparé mediante una simulación `walk-forward`: predecir una jornada y, cuando ya se conoce su resultado, actualizar la información antes de la siguiente. La ventana móvil usa solo la parte reciente; la expansiva acumula el histórico conocido; la híbrida aprende correcciones a la referencia. Son decisiones experimentales, no configuraciones óptimas universales.
 
 | Modelo | MAE validación (£) | RMSE validación (£) |
 |---|---:|---:|
@@ -73,7 +75,7 @@ Se compararon tres estrategias adaptativas mediante simulación walk-forward: ve
 | RF móvil | 12.173,05 | 17.660,59 |
 | RF híbrido | 13.900,88 | 18.632,90 |
 
-Se seleccionó el RF expansivo como candidato del prototipo por su menor MAE y RMSE en validación entre estas alternativas. La decisión y la posterior evaluación son exploratorias porque se conocía el comportamiento de TEST.
+Elegí el **Random Forest expansivo** como candidato final porque fue el que obtuvo menor MAE y RMSE en esa comparación de validación. Es importante explicar el alcance de la decisión: el análisis posterior de TEST ya estaba influido por lo que había observado durante el desarrollo.
 
 ---
 
@@ -86,15 +88,17 @@ Se seleccionó el RF expansivo como candidato del prototipo por su menor MAE y R
 | RF estático actualizado al inicio de TEST | 14.245,70 | 18.590,05 | 26,53 % | 11.039,68 |
 | RF expansivo | 12.508,05 | 16.993,68 | 23,29 % | 6.107,46 |
 
-MAE mide el error absoluto medio en libras; RMSE penaliza más los errores grandes; WAPE divide la suma de errores absolutos por la suma de ingresos reales absolutos; el sesgo medio es ingreso real menos previsto y revela infraestimación cuando es positivo. El RF expansivo reduce el MAE un 10,91 % frente a la media de siete jornadas y un 12,20 % frente al RF estático actualizado en TEST retrospectivo. El sesgo permanece positivo y la desviación acumulada alcanza 274.835,68 £: la herramienta no debe interpretarse como una garantía de ingresos ni como una estimación contable. La reducción del error no constituye un ahorro monetario demostrado.
+Para interpretar los resultados no me quedé con una única cifra. **MAE** indica cuánto se equivoca de media la previsión en libras; **RMSE** da más peso a los errores grandes; **WAPE** relaciona los errores absolutos con los ingresos observados; y el **sesgo** indica si, de media, estoy estimando por encima o por debajo de lo real.
+
+En TEST retrospectivo, el modelo expansivo llegó a **12.508,05 £ de MAE** y **23,29 % de WAPE**. Redujo el MAE un **10,91 %** frente a la media de siete jornadas y un **12,20 %** frente al RF estático actualizado al comienzo del periodo. Pero seguía **infraestimando ingresos**: el sesgo fue positivo y la desviación acumulada alcanzó **274.835,68 £**. Esto me impide presentar el sistema como una garantía de ingresos o decir que hemos conseguido un ahorro económico real simplemente por reducir el error.
 
 ---
 
 ## 6. Explicabilidad
 
-Se aplican importancia interna de Random Forest, importancia por permutación en validación y SHAP. En el RF inicial, DiaSemana fue la variable con mayor importancia interna (44,21 %); la permutación de esta variable incrementó el MAE aproximadamente 3.965,72 £, y la de MediaAnterior7, 1.151,33 £. Las dos técnicas reflejan dependencia predictiva y pueden verse afectadas por variables correlacionadas: no identifican relaciones causales. Los desfases históricos representan información disponible antes de predecir.
+Otra parte que quería entender era **por qué el modelo daba determinadas cifras**. Utilicé importancia interna de Random Forest, importancia por permutación en validación y SHAP. En el modelo inicial, `DiaSemana` concentraba el **44,21 %** de importancia interna; al permutarla, el MAE aumentaba aproximadamente **3.965,72 £**. Al permutar `MediaAnterior7`, aumentaba **1.151,33 £**. Son indicios de dependencia predictiva, no pruebas de causalidad, y pueden verse afectados por variables relacionadas entre sí.
 
-El notebook consolidado incorpora además la importancia interna del RF final entrenado con 297 observaciones y una explicación SHAP de la previsión del 09/12/2011. SHAP descompone la estimación en un valor base y contribuciones con signo, en GBP; el notebook comprueba que su suma reproduce el pronóstico. La explicación se refiere a esa jornada, no a todos los días ni a todos los modelos entrenados durante la simulación expansiva.
+Para la versión final también calculé las importancias del RF entrenado con **297 observaciones** y una explicación SHAP específica de la previsión del **09/12/2011**. SHAP reparte la estimación entre un valor de referencia y contribuciones positivas o negativas en libras. Comprobé en el notebook que, sumándolas sin redondear, se recupera el pronóstico. Esa explicación pertenece a una jornada concreta; no representa todos los modelos reentrenados durante la simulación expansiva.
 
 ### Importancia interna del modelo definitivo
 
@@ -107,7 +111,7 @@ El notebook consolidado incorpora además la importancia interna del RF final en
 | `IngresoAnterior7` | 7,73 % |
 | `IngresoAnterior1` | 5,08 % |
 
-La media de las siete jornadas anteriores es la variable de mayor importancia interna del modelo final, seguida del día de la semana y del mes. Las tres reúnen aproximadamente el 78,22 % de la importancia relativa. El cambio respecto al ranking del modelo inicial refleja que se trata de un ajuste distinto, con un histórico más amplio. No significa que estas variables causen ese porcentaje de los ingresos ni que tengan la misma importancia en otras empresas. Los porcentajes pueden no sumar exactamente 100 % debido al redondeo.
+En el ajuste final, la media de las siete jornadas anteriores aparece como la variable más importante (**36,83 %**), seguida del día de la semana (**25,08 %**) y el mes (**16,31 %**). Juntas suman aproximadamente **78,22 %** de importancia interna. El orden cambia respecto al primer modelo porque también cambia el ajuste y el histórico disponible. No quiere decir que esas variables causen ese porcentaje de los ingresos ni que su efecto vaya a repetirse en otra empresa. Las pequeñas diferencias de suma se deben al redondeo.
 
 ### Explicación SHAP de la previsión del 09/12/2011
 
@@ -120,11 +124,11 @@ La media de las siete jornadas anteriores es la variable de mayor importancia in
 | `IngresoAnterior7` | 51.282,33 | −512,86 |
 | `MediaAnterior7` | 61.585,36 | +15.548,83 |
 
-La media reciente es también la mayor contribución positiva en esta predicción individual. El mes de diciembre aporta 6.501,80 £ respecto al valor de referencia de SHAP; ello no demuestra un efecto causal de la campaña navideña. El ingreso de siete jornadas atrás aporta una corrección negativa de 512,86 £. Los otros desfases y el día de la semana contribuyen positivamente.
+En la jornada analizada con SHAP, la **media reciente** aporta la mayor contribución positiva. El mes de diciembre añade **6.501,80 £** respecto a la referencia explicativa; el ingreso de siete jornadas atrás resta **512,86 £**. No puedo afirmar por eso que una campaña navideña causara exactamente esos importes: el cálculo describe el funcionamiento de este modelo y esta predicción.
 
-Con los valores redondeados mostrados, la suma de las contribuciones es de aproximadamente 24.503,54 £ y el valor base implícito es de aproximadamente 32.408,12 £. Su suma reproduce los 56.911,66 £ de la previsión. El notebook verifica esta identidad con los valores sin redondear.
+Con las contribuciones redondeadas de la tabla, la suma es aproximadamente **24.503,54 £**. Al añadir el valor base de unos **32.408,12 £**, se llega a los **56.911,66 £** previstos. En el notebook la comprobación se hace con los valores completos para evitar errores de redondeo.
 
-**Lectura para Finanzas:** la previsión está especialmente influida por los ingresos recientes y por el calendario. Ante cambios bruscos de actividad, conviene revisar la calidad del histórico y contrastar la estimación con información sobre campañas, cierres y acontecimientos excepcionales que el modelo no conoce.
+**Qué significa para Finanzas:** el modelo depende especialmente de los ingresos recientes y del calendario. Si hay una promoción, un cierre o un cambio brusco de actividad, una persona del departamento debería revisar si el histórico sigue siendo representativo. El algoritmo no conoce por sí solo esos acontecimientos.
 
 El notebook genera las siguientes figuras y sus respectivos CSV.
 
@@ -136,7 +140,7 @@ El notebook genera las siguientes figuras y sus respectivos CSV.
 
 ## 7. Alertas y valor empresarial
 
-El umbral inicial de 19.131,06 £ (percentil 25 de entrenamiento) se volvió poco representativo del crecimiento de los ingresos. Se distingue entre un objetivo financiero configurable, decidido por el usuario, y una alerta adaptativa que utiliza el percentil 25 de las 30 jornadas anteriores, excluida la actual. La segunda identifica ingresos bajos relativos al histórico; no representa un objetivo presupuestario ni un umbral de liquidez.
+Al principio probé una alerta con un límite fijo de **19.131,06 £**, calculado como percentil 25 del entrenamiento. Cuando los ingresos subieron, ese límite dejó de ser muy útil. Por eso distinguí dos formas de avisar: un **objetivo financiero** que introduce el usuario y un **umbral adaptativo** calculado con el percentil 25 de las **30 jornadas anteriores**, sin incluir la jornada a predecir. El segundo sirve para detectar ingresos relativamente bajos frente al histórico; no es un presupuesto aprobado ni un indicador de liquidez.
 
 | RF expansivo con umbral adaptativo | Validación | TEST retrospectivo |
 |---|---:|---:|
@@ -148,19 +152,21 @@ El umbral inicial de 19.131,06 £ (percentil 25 de entrenamiento) se volvió poc
 | Sensibilidad | 85,71 % | 85,71 % |
 | F1 | 0,80 | 0,86 |
 
-La precisión mide la proporción de alertas correctas entre las emitidas; la sensibilidad, la proporción de riesgos reales detectados; F1 combina ambas. La media de siete jornadas no emite alertas con este criterio en los dos periodos, por lo que su precisión es matemáticamente indefinida (el notebook usa cero por convención). Se detectaron seis de siete riesgos en TEST frente a cero del método de referencia. La muestra positiva es reducida y no permite extrapolar estos porcentajes a futuros periodos.
+Aquí tuve que diferenciar entre una alerta útil y una alerta que solo genera trabajo. La **precisión** indica qué parte de las alertas emitidas fue correcta; la **sensibilidad**, qué parte de los casos de ingreso bajo consiguió detectar; y F1 combina ambas. En el TEST retrospectivo, el sistema expansivo detectó **seis de siete** jornadas de ingresos bajos, mientras que la media de siete jornadas no generó alertas con este criterio. Si un método no emite ninguna alerta, su precisión es matemáticamente indefinida (en el notebook figura como cero por convención). Con solo siete casos positivos, no sería riguroso prometer esa misma tasa para otra empresa.
 
-Se simula el coste mediante falsas alarmas × coste de revisión innecesaria + riesgos no detectados × coste de omisión. Con una falsa alarma valorada hipotéticamente en 200 £ y una omisión en 1.000 £, el coste en TEST sería 7.000 £ para la media y 1.200 £ para RF expansivo, una reducción simulada de 5.800 £ (82,86 %). No son costes ni ahorros reales observados; no se incluyen costes de implantación o mantenimiento. Ante una alerta, Finanzas revisaría el histórico, las causas y la planificación antes de actuar; no se propone recortar gastos automáticamente.
+Quise traducir las alertas a un ejemplo de impacto empresarial, sin inventar costes observados. Simulé **200 £** de coste por falsa alarma y **1.000 £** por un riesgo no detectado. Bajo esos supuestos, en TEST se obtienen **7.000 £** con la media y **1.200 £** con RF expansivo: una diferencia simulada de **5.800 £ (82,86 %)**. No es un ahorro real, porque tampoco conozco los costes de implantación ni los efectos de las decisiones. La utilidad sería ayudar a Finanzas a revisar los casos antes de actuar, no ordenar recortes automáticos.
 
 ---
 
 ## 8. Prototipo y previsión demostrativa
 
-Financial Intelligence 3.0 es una aplicación Streamlit con previsión, seguimiento, análisis comercial, alertas, simulador económico, monitorización histórica y generador de previsiones bajo demanda. Usa pandas y NumPy para procesamiento, scikit-learn para modelado, SHAP para explicación y Matplotlib/Plotly para visualización. El generador acepta transacciones con la estructura Online Retail o ingresos diarios (`Fecha`, `IngresoComercial`), valida el histórico, calcula variables y entrena el modelo al solicitar una predicción. Requiere al menos 37 jornadas completas por criterio técnico, no como garantía de precisión. El usuario debe confirmar el cierre y especificar la siguiente jornada operativa. No existe ingesta automática ni integración con sistemas de ventas.
+Para que el trabajo no se quedara encerrado en un notebook, preparé **Financial Intelligence**, una aplicación con Streamlit pensada para explorar los resultados desde el departamento financiero. La versión publicada del proyecto incluye previsiones, seguimiento, análisis comercial, alertas, simulación económica y revisión del modelo. El generador permite cargar transacciones en el formato Online Retail o ingresos diarios con las columnas `Fecha` e `IngresoComercial`; después valida los datos, calcula variables y entrena cuando el usuario solicita una nueva previsión. Exige un mínimo técnico de **37 jornadas completas** y que se confirme el último cierre. No hay integración automática con un sistema de ventas real.
 
-Con datos hasta 08/12/2011, el ajuste final usa las 297 observaciones y estima 56.911,66 £ para el 09/12/2011, frente a 61.585,36 £ de la media de siete jornadas. El umbral adaptativo es 48.880,65 £ y la desviación prevista respecto al umbral es +8.031,01 £, sin alerta por ese criterio. El resultado real completo de esa jornada no está confirmado. No se trata de una predicción actual.
+He seguido explorando versiones de la interfaz para simplificar su uso, pero esas ramas de trabajo no sustituyen por sí solas a la versión principal publicada. La idea es mantener una pantalla comprensible para una persona sin conocimientos de programación y conservar las métricas académicas detrás.
 
-Pruebas funcionales en Streamlit: los filtros, objetivos y costes simulados responden a cambios; el generador reprodujo las cifras de Colab para 09/12/2011 y, al cambiar el cierre al 07/12/2011, produjo 61.869,85 £ para 08/12/2011 con 296 observaciones. El ingreso real de esta última jornada fue 81.294,33 £; el error absoluto es 19.424,48 £. Estas pruebas verifican el comportamiento funcional en casos históricos, no la validez independiente ni la generalización a otra empresa.
+La comprobación más clara para explicar el prototipo es la previsión histórica del **09/12/2011**. Utilizando datos hasta el **08/12/2011** y **297 observaciones** de entrenamiento, el sistema obtuvo **56.911,66 £**, frente a los **61.585,36 £** de la media de siete jornadas. El umbral adaptativo quedó en **48.880,65 £**: la previsión lo supera en **8.031,01 £** y, por tanto, no salta la alerta adaptativa. El resultado completo y fiable de esa última jornada no está confirmado. Insisto en que no es una predicción de 2026.
+
+También comprobé que modificar filtros, objetivos y costes simulados cambiaba los resultados mostrados. El generador reprodujo en Streamlit la previsión de Colab para el **09/12/2011**. Al retroceder el cierre al **07/12/2011**, estimó **61.869,85 £** para el **08/12/2011**, usando **296 observaciones**; el ingreso real de esa jornada fue **81.294,33 £**, con un error absoluto de **19.424,48 £**. Estas pruebas demuestran que los controles y el cálculo funcionan en esos casos, no que la solución ya esté validada para cualquier empresa.
 
 ### Evidencia de las pruebas funcionales
 
@@ -172,7 +178,9 @@ Pruebas funcionales en Streamlit: los filtros, objetivos y costes simulados resp
 
 ---
 
-## 9. Pipeline del sistema
+## 9. Cómo se conectan las partes del sistema
+
+Este esquema resume el recorrido que seguí desde las transacciones originales hasta las previsiones que puede consultar Finanzas. Lo incluyo porque ayuda a ver dónde se limpian los datos, dónde se evalúa el modelo y dónde comienza la interpretación humana.
 
 ```mermaid
 flowchart TD
@@ -193,7 +201,9 @@ flowchart TD
 
 ---
 
-## 10. Reproducibilidad y estructura propuesta del repositorio
+## 10. Cómo reproducir el trabajo
+
+Para que otra persona pueda revisar mis decisiones, dejo el notebook, el código, los archivos de resultados y las figuras organizados por partes. La estructura principal que utilizo es la siguiente:
 
 ```text
 Financial_Intelligence_TFM/
@@ -213,25 +223,23 @@ Financial_Intelligence_TFM/
     └── Bitacora_Proyecto1.md
 ```
 
-1. Descargar Online Retail desde UCI y situar `Online Retail.xlsx` junto al notebook. No es obligatorio incluir el Excel en GitHub si se incluye el enlace público.
-2. Instalar las dependencias (`python -m pip install -r requirements.txt`). El notebook requiere pandas, numpy, openpyxl, matplotlib, scikit-learn y shap; la aplicación requiere además streamlit y plotly. Si las dependencias adicionales se mantienen separadas, ejecutar también `python -m pip install -r requirements_generador.txt`. Registrar las versiones efectivamente utilizadas.
-3. Ejecutar el notebook completo en Colab o Jupyter con el Excel accesible. El último bloque comprueba tamaños de los conjuntos, coherencia de las exportaciones y métricas. En la ejecución comunicada por el usuario se obtuvo `Controles superados`.
-4. Copiar los seis CSV de `financial_intelligence_v2/` y los cuatro CSV comerciales (`finanzas_paises.csv`, `finanzas_productos.csv`, `finanzas_facturas.csv`, `finanzas_clientes.csv`) de `resultados_finanzas/` dentro de `data/`.
-5. Ejecutar `python -m streamlit run app.py` desde la raíz del proyecto. Para reproducir el caso de prueba, cargar el Excel, seleccionar cierre 08/12/2011 y previsión 09/12/2011.
+1. Descarga [Online Retail](https://archive.ics.uci.edu/dataset/352/online+retail) de UCI y coloca `Online Retail.xlsx` junto al notebook. No incluyo el Excel en GitHub porque la fuente pública ya está enlazada.
 
 ---
 
 ## 11. Despliegue conceptual y mejora futura
 
-En un entorno real se propone un proceso batch al cierre de cada jornada: ingesta desde el sistema comercial, validación de esquema, conciliación de importes, calendario operativo y registro de fecha de corte. Un proceso programado generaría las variables y reentrenaría el RF expansivo diariamente tras confirmar el cierre. Las predicciones, el umbral, la versión y la fecha se guardarían y publicarían en un dashboard. Una API o un contenedor Docker sería opcional para desacoplar servicios. El prototipo bajo demanda no implementa ese despliegue.
+Si tuviera que desplegar esto en una empresa, no bastaría con abrir Streamlit y pulsar «Predecir». Plantearía un proceso por lotes al terminar cada jornada: extraer los datos comerciales, revisar formatos e importes, confirmar que el cierre está completo y aplicar las mismas reglas de limpieza. Después se calcularían las variables y se reentrenaría el modelo expansivo con el histórico disponible. Guardaría cada previsión con su fecha, umbral y versión para mostrarla en el panel. Una API o un contenedor Docker podrían incorporarse si fuese necesario separar componentes. **El prototipo actual no implementa esa integración.**
 
-Una vez conocidos los resultados se monitorizarían MAE, RMSE, WAPE, sesgo, precisión/sensibilidad de alertas, calidad del dato y cambios de distribución del objetivo y de las variables. Una desviación persistente frente a límites acordados con Finanzas activaría revisión humana. Las nuevas variables o modelos se evaluarían con validación temporal y una prueba prospectiva independiente, registrando versiones de datos, código, configuración y artefactos, con posibilidad de volver a la versión anterior. También se estudiaría la incertidumbre de las previsiones y el valor incremental frente a otros métodos sencillos. La implantación requeriría datos nuevos, objetivos y costes reales acordados con la empresa, seguimiento y aceptación operativa.
+Tras cada jornada compararía la previsión con el ingreso real y vigilaría **MAE, RMSE, WAPE, sesgo**, calidad del dato, tasas de alertas y posibles cambios de distribución (`data drift`). Si los errores empeoran de forma persistente, revisaría los datos con Finanzas antes de actualizar nada. Cualquier modelo o variable nueva debería compararse con una prueba temporal independiente y registrarse con versiones de datos, código y artefactos, de modo que fuera posible volver atrás. También estudiaría incorporar intervalos de incertidumbre. Para justificar el uso real necesitaríamos datos recientes, objetivos y costes acordados con la empresa y una validación prospectiva.
 
 ---
 
 ## 12. Conclusiones y limitaciones
 
-El proyecto muestra un proceso completo de investigación y modelización aplicado a una finalidad empresarial. La estrategia expansiva mejora el MAE frente a los métodos comparados en los periodos retrospectivos presentados y las alertas adaptativas ofrecen una capacidad de detección prometedora. Sin embargo, persiste un error relevante, infraestimación, dificultad para anticipar picos y una muestra reducida de riesgos. La cobertura es de aproximadamente un año y no permite contrastar varios ciclos anuales; las decisiones sobre duplicados, cierre y ventanas son hipótesis justificadas; TEST fue consultado durante la investigación. No se dispone de evaluación prospectiva independiente ni de costes reales. Financial Intelligence es un prototipo funcional académico de apoyo a decisiones, no un sistema financiero certificado.
+Lo más importante que me llevo de este proyecto es que **entrenar un modelo no basta para resolver un problema de negocio**. El primer Random Forest no generalizó como esperaba al cambiar los ingresos; estudiar ese fallo me llevó a comparar estrategias adaptativas y a comprobar que un método sencillo puede ser una referencia muy exigente. El RF expansivo acabó ofreciendo un MAE retrospectivo menor, y las alertas aportaron una manera concreta de discutir posibles decisiones con Finanzas.
+
+También he visto claramente los límites del trabajo: sigue habiendo errores importantes e infraestimación; el histórico cubre aproximadamente un año; las decisiones sobre duplicados, ventanas y fechas son hipótesis justificadas; TEST se consultó durante la investigación; y no cuento con una validación prospectiva independiente ni con costes reales. Por eso presento Financial Intelligence como **un prototipo académico de apoyo al análisis financiero**, no como una herramienta terminada para dirigir las finanzas de una empresa.
 
 
 La [bitácora del proyecto](documentacion/Bitacora_Proyecto1.md) registra las decisiones, dificultades y comprobaciones principales.
