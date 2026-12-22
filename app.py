@@ -32,8 +32,8 @@ FILES = {
 }
 NAV = ["Previsión financiera", "Seguimiento de ingresos", "Análisis comercial",
        "Alertas financieras", "Simulador económico", "Monitorización del modelo", "Generador de previsiones"]
-NAV_FINANZAS = ["Inicio", "Resumen financiero", "Análisis de ingresos", "Análisis comercial",
-                "Alertas financieras", "Simulador económico", "Ajustes"]
+NAV_FINANZAS = ["Inicio", "Previsiones", "Resumen financiero", "Análisis de ingresos",
+                "Análisis comercial", "Alertas financieras", "Simulador económico", "Ajustes"]
 NAV_TECNICA = ["Seguimiento de ingresos", "Previsión financiera",
                "Monitorización del modelo", "Generador de previsiones"]
 RF = "Random Forest expansivo"
@@ -350,7 +350,7 @@ st.session_state.setdefault("fi_top_preferido", 10)
 
 with st.sidebar:
     st.markdown("### Financial Intelligence")
-    st.caption("Finanzas y Control de Gestión · v4.3 (en pruebas)")
+    st.caption("Finanzas y Control de Gestión · v4.4 (en pruebas)")
     st.divider()
     st.caption("GESTIÓN FINANCIERA")
     st.session_state.setdefault("fi_navegacion_facil_v42", "Inicio")
@@ -374,6 +374,11 @@ with st.sidebar:
 if page == "Inicio":
     from inicio_facil import mostrar_inicio_facil
     mostrar_inicio_facil(get, gbp, number)
+
+
+if page == "Previsiones":
+    from previsiones_faciles import mostrar_previsiones
+    mostrar_previsiones(get, gbp)
 
 
 if page == "Ajustes":
