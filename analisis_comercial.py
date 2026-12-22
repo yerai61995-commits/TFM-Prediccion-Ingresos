@@ -71,13 +71,23 @@ def mostrar_analisis_comercial(header,gbp,number,plot_style):
     header('Análisis comercial interactivo','Inteligencia histórica para Finanzas, Marketing y Ventas.')
     raiz=Path(__file__).resolve().parent
     ruta=next((p for p in [raiz/'Online Retail.xlsx',raiz/'data'/'Online Retail.xlsx'] if p.is_file()),None)
+    contenido = None
     if ruta is None:
-        st.info('Carga el Excel original o colócalo junto a app.py. La vista acumulada anterior sigue disponible.')
-        archivo=st.file_uploader('Online Retail.xlsx',type=['xlsx'],key='comercial_excel')
-        if archivo is None: return
+        # El Excel que se sube en una vista queda disponible en las demás
+        # durante la misma sesión de Streamlit. No se guarda en GitHub.
+        contenido = st.session_state.get('fi_excel_bytes_v42')
+        if contenido is None:
+            st.info('Carga el Excel original una sola vez, o colócalo junto a app.py para no tener que cargarlo en cada sesión.')
+            archivo = st.file_uploader('Online Retail.xlsx', type=['xlsx'], key='comercial_excel')
+            if archivo is None:
+                return
+            contenido = archivo.getvalue()
+            st.session_state['fi_excel_bytes_v42'] = contenido
+        else:
+            st.caption('Se están usando los datos que ya cargaste en esta sesión.')
     try:
         with st.spinner('Preparando datos comerciales…'):
-            df,audit=cargar_local(str(ruta),ruta.stat().st_mtime_ns) if ruta is not None else cargar_subido(archivo.getvalue())
+            df,audit=cargar_local(str(ruta),ruta.stat().st_mtime_ns) if ruta is not None else cargar_subido(contenido)
     except Exception as exc:
         st.error(f'No se pudo preparar el histórico: {exc}'); return
     meses=sorted(df.Mes.unique())
