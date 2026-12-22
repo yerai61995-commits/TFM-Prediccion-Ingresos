@@ -64,6 +64,21 @@ def mostrar_inicio_facil(get, gbp, number):
                 "El objetivo simulado se configura en «Alertas financieras»."
             )
 
+    st.subheader("Tu próxima previsión")
+    st.write(
+        "Consulta los ingresos previstos de la siguiente jornada del ejemplo "
+        "o calcula una estimación con un archivo de ventas."
+    )
+    st.button(
+        "Consultar o calcular previsiones",
+        type="primary",
+        use_container_width=True,
+        key="fi_inicio_ir_previsiones_v44",
+        on_click=lambda: st.session_state.update(
+            {"fi_navegacion_facil_v42": "Previsiones"}
+        ),
+    )
+
     st.divider()
     st.subheader("Elige lo que quieres hacer")
     st.write("Pulsa uno de estos botones. Solo necesitas elegir una opción.")
@@ -114,6 +129,6 @@ def mostrar_inicio_facil(get, gbp, number):
         )
 
     st.caption(
-        "Los detalles técnicos del modelo predictivo se conservan en Ajustes. "
+        "Puedes consultar previsiones en el menú principal. Los detalles técnicos del modelo siguen en Ajustes. "
         "No hace falta conocerlos para consultar los ingresos."
     )
