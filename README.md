@@ -1,5 +1,7 @@
 # Financial Intelligence | TFM de Data Science con IA
 
+> **Versión de la aplicación:** este README de la rama principal documenta el prototipo original y conserva capturas de la versión 3. La interfaz simplificada **Financial Intelligence 5.0** (Inicio, Previsiones, Análisis financiero y Alertas financieras) y su documentación actualizada están disponibles en [la rama 5.0](https://github.com/yerai61995-commits/TFM-Prediccion-Ingresos/blob/mejora-finanzas-v50-simplificada-20261222/README.md). Las capturas actuales aún están pendientes de incorporarse al repositorio. No confundir las dos versiones.
+
 **Proyecto 1 — Modelización Predictiva y Métricas de Negocio**
 
 **Centro de formación:** The Big School  
