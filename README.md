@@ -10,7 +10,7 @@ Este proyecto nació de una pregunta práctica: si estuviera trabajando para el 
 
 ---
 
-## 1. Problema empresarial y finalidad
+## 1. Problema 
 
 Planteé el proyecto como un encargo de una empresa ficticia a su departamento financiero. No quería limitarme a entrenar un algoritmo y presentar un número: la previsión debía servir para anticipar jornadas de ingresos bajos y ayudar a decidir qué revisar. Por eso también incorporé el seguimiento de errores, el análisis comercial y las alertas.
 
@@ -62,7 +62,7 @@ Para comprobar si la diferencia se debía a los parámetros realicé una búsque
 
 ---
 
-## 4. Diagnóstico y adaptación temporal
+## 4. Diagnóstico
 
 Aquí apareció el problema que más cambió el proyecto. El Random Forest inicial parecía competitivo en validación, pero en TEST su MAE subió a **18.881,76 £**, mientras que la media de siete jornadas se quedaba en **14.039,75 £**. Revisé los periodos y observé que el ingreso medio había pasado de **26.374,29 £** en entrenamiento a **38.080,00 £** en validación y **53.699,44 £** en TEST. Había un cambio de distribución que dificultaba las predicciones. Los árboles no extrapolan fácilmente a importes alejados de lo que han aprendido. Con un histórico de aproximadamente un año no puedo atribuir ese cambio a una estacionalidad anual ni asegurar su causa.
 
@@ -79,7 +79,7 @@ Elegí el **Random Forest expansivo** como candidato final porque fue el que obt
 
 ---
 
-## 5. Resultados predictivos y métricas financieras
+## 5. Resultados 
 
 | Modelo | MAE TEST (£) | RMSE TEST (£) | WAPE TEST | Sesgo medio (£) |
 |---|---:|---:|---:|---:|
