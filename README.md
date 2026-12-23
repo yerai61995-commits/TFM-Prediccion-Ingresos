@@ -177,7 +177,35 @@ Durante las pruebas también comprobé los cambios de objetivo y de costes simul
 
 **Dónde consultar la versión de interfaz 5.0:** [rama de Financial Intelligence 5.0](https://github.com/yerai61995-commits/TFM-Prediccion-Ingresos/tree/mejora-finanzas-v50-simplificada-20261222). Es una versión de desarrollo probada visualmente, separada de `main`.
 
-Las imágenes antiguas de la versión 3 se han retirado de este README para no presentarlas como capturas de la 5.0. Las capturas actuales se incorporarán cuando sus archivos estén alojados en `visualizaciones/` de esta misma rama. Los gráficos científicos de importancia de variables y SHAP de la sección anterior siguen siendo válidos.
+### Capturas de Financial Intelligence 5.0
+
+Estas imágenes corresponden a las pruebas realizadas con la interfaz simplificada de cuatro apartados el 22/12/2026. Se utilizan datos históricos de UCI Online Retail (2010–2011) y no ventas en tiempo real.
+
+**Inicio: resumen financiero y navegación sencilla.**
+
+![Inicio de Financial Intelligence 5.0](visualizaciones/inicio_v50.webp)
+
+**Previsión histórica del 09/12/2011.** El sistema estima 56.911,66 £ usando información conocida hasta el 08/12/2011.
+
+![Previsión histórica de Financial Intelligence 5.0](visualizaciones/prevision_ejemplo_v50.webp)
+
+**Nueva previsión calculada con el archivo histórico.** El objetivo financiero simulado se puede modificar para comprobar si se genera una alerta.
+
+![Nueva previsión en Financial Intelligence 5.0](visualizaciones/prevision_generada_v50.webp)
+
+**Análisis financiero.** Se pueden consultar ingresos, comparaciones y desgloses por mercados, productos y clientes; para todos los filtros comerciales hay que cargar el Excel original.
+
+![Análisis financiero interactivo de Financial Intelligence 5.0](visualizaciones/analisis_financiero_v50.webp)
+
+**Alertas financieras.** Revisión interactiva de avisos y de jornadas históricas de riesgo.
+
+![Exploración de alertas de Financial Intelligence 5.0](visualizaciones/alertas_v50.webp)
+
+**Simulador económico.** Los costes modificables son hipótesis, no ahorros ni pérdidas reales demostradas.
+
+![Simulador económico de Financial Intelligence 5.0](visualizaciones/simulador_v50.webp)
+
+Los gráficos científicos de importancia de variables y SHAP del apartado 6 se conservan como evidencia del modelo predictivo.
 
 ---
 
