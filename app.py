@@ -12,7 +12,7 @@ import streamlit as st
 
 st.set_page_config(
     page_title="Financial Intelligence | TFM",
-    page_icon="📈",
+    page_icon="F",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -30,8 +30,9 @@ FILES = {
     "facturas": "finanzas_facturas.csv",
     "clientes": "finanzas_clientes.csv",
 }
-NAV = ["Previsión financiera", "Seguimiento de ingresos", "Análisis comercial",
-       "Alertas financieras", "Simulador económico", "Monitorización del modelo", "Generador de previsiones"]
+NAV_FINANZAS = ["Inicio", "Previsiones", "Análisis financiero", "Alertas financieras"]
+OPCIONES_FINANZAS = ["Situación general", "Evolución y comparaciones", "Mercados y productos"]
+OPCIONES_ALERTAS = ["Comprobar alertas", "Impacto económico"]
 RF = "Random Forest expansivo"
 MEDIA = "Media de 7 jornadas"
 C_NAVY = "#152A45"
@@ -45,8 +46,18 @@ st.markdown("""
 .stApp { background: #F5F7FB; color: #152A45; }
 .block-container { padding-top: 1.45rem; max-width: 1450px; }
 [data-testid="stSidebar"] { background: #13243B; }
-[data-testid="stSidebar"] * { color: #E9F0F8 !important; }
-[data-testid="stSidebar"] .stAlert * { color: #152A45 !important; }
+[data-testid="stSidebar"] label, [data-testid="stSidebar"] p { color: #F7FAFF; }
+[data-testid="stSidebar"] h3 { color: #FFFFFF !important; font-size: 1.36rem; }
+[data-testid="stSidebar"] h3, [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] strong { letter-spacing: 0.01em; }
+[data-testid="stSidebar"] [data-testid="stFileUploader"] { background: #FFFFFF; color: #152A45; border-radius: 12px; padding: 8px; }
+[data-testid="stSidebar"] [data-testid="stFileUploader"] * { color: #152A45; }
+[data-testid="stButton"] button { min-height: 52px; font-size: 1.05rem; font-weight: 650; }
+[data-testid="stAlert"] { border-radius: 12px; border-width: 1px; }
+[data-testid="stAlert"] p { font-size: 1.08rem; line-height: 1.5; }
+[data-testid="stRadio"] [role="radiogroup"] label { padding-block: .35rem; }
+[data-testid="stRadio"] label, [data-testid="stSelectbox"] label { font-size: 1rem; }
+[data-testid="stMetricValue"] { font-size: clamp(1.45rem, 3vw, 2.1rem); }
+@media (max-width:640px) {.block-container {padding: 1rem;} .fin-heading {font-size: 1.55rem;} }
 [data-testid="stMetric"] {
     background: #FFFFFF; border: 1px solid #E3E9F0;
     border-radius: 12px; padding: 18px 18px 14px;
@@ -333,27 +344,78 @@ def prevision_actual():
         return None
     return pred.iloc[0]
 
+st.session_state.setdefault("fi_grafico_preferido", "Columnas")
+st.session_state.setdefault("fi_top_preferido", 10)
+
 with st.sidebar:
-    st.markdown("### 📈 Financial Intelligence")
-    st.caption("TFM · Analítica financiera · v3.1")
+    st.markdown("### Financial Intelligence")
+    st.caption("Finanzas y Control de Gestión")
     st.divider()
-    page = st.radio("Secciones", NAV, label_visibility="collapsed")
+    st.session_state.setdefault("fi_navegacion_facil_v42", "Inicio")
+    if st.session_state["fi_navegacion_facil_v42"] not in NAV_FINANZAS:
+        st.session_state["fi_navegacion_facil_v42"] = "Inicio"
+    page = st.radio(
+        "¿Qué quieres consultar?", NAV_FINANZAS,
+        key="fi_navegacion_facil_v42"
+    )
     st.divider()
-    st.caption("**Fuentes de datos**")
-    available = [fname for fname in FILES.values() if (DATA_DIR / fname).is_file()]
-    st.progress(len(available) / len(FILES))
-    st.caption(f"{len(available)} de {len(FILES)} archivos disponibles")
-    if len(available) < len(FILES):
-        missing = [f for f in FILES.values() if f not in available]
-        with st.expander("Ver archivos pendientes"):
-            for fname in missing:
-                st.caption(f"• {fname}")
-    st.divider()
-    st.caption("Datos históricos 2010–2011 · GBP (£) · Empresa ficticia")
-    st.caption("Vistas históricas y generación bajo demanda. No recibe ventas en directo ni reentrena automáticamente.")
+    st.caption("Demostración histórica 2010–2011 · Libras (£)")
+    with st.expander("Comprobar archivos disponibles"):
+        available = [fname for fname in FILES.values() if (DATA_DIR / fname).is_file()]
+        st.write(f"{len(available)} de {len(FILES)} archivos de análisis encontrados.")
+        if len(available) < len(FILES):
+            for fname in FILES.values():
+                if fname not in available:
+                    st.caption(f"Falta: {fname}")
 
 
-if page == NAV[0]:
+# Las opciones secundarias quedan dentro de su área de trabajo,
+# sin multiplicar las páginas principales del menú.
+if page == "Análisis financiero":
+    st.caption("Análisis financiero · elige qué quieres consultar")
+    st.session_state.setdefault("fi_finanzas_v5_section", OPCIONES_FINANZAS[0])
+    seccion = st.radio(
+        "¿Qué deseas analizar?", OPCIONES_FINANZAS,
+        key="fi_finanzas_v5_section", horizontal=True
+    )
+    page = {
+        "Situación general": "Resumen financiero",
+        "Evolución y comparaciones": "Análisis de ingresos",
+        "Mercados y productos": "Análisis comercial",
+    }[seccion]
+
+elif page == "Alertas financieras":
+    st.caption("Alertas financieras · elige una opción")
+    st.session_state.setdefault("fi_alertas_v5_section", OPCIONES_ALERTAS[0])
+    seccion = st.radio(
+        "¿Qué quieres hacer?", OPCIONES_ALERTAS,
+        key="fi_alertas_v5_section", horizontal=True
+    )
+    if seccion == "Impacto económico":
+        page = "Simulador económico"
+
+
+if page == "Inicio":
+    from inicio_facil import mostrar_inicio_facil
+    mostrar_inicio_facil(get, gbp, number)
+
+
+if page == "Previsiones":
+    from previsiones_faciles import mostrar_previsiones
+    mostrar_previsiones(get, gbp)
+
+
+if page == "Resumen financiero":
+    from vistas_finanzas import mostrar_resumen_financiero
+    mostrar_resumen_financiero(header, gbp, number, plot_style, get, conclusiones_comerciales)
+
+
+elif page == "Análisis de ingresos":
+    from vistas_finanzas import mostrar_analisis_ingresos
+    mostrar_analisis_ingresos(header, gbp, number, plot_style, get)
+
+
+elif page == "Previsión financiera":
     header("Previsión financiera", "Pronóstico de la siguiente jornada operativa y evaluación histórica.")
     row = prevision_actual()
     if row is not None:
@@ -400,7 +462,7 @@ if page == NAV[0]:
                 st.caption(f"Detectadas {m['vp']} de {m['vp']+m['fn']} jornadas de ingresos bajos. Muestra reducida.")
         st.info("Evaluación retrospectiva exploratoria: TEST se consultó durante el desarrollo. Se requiere validación con datos nuevos antes de una implantación real.")
 
-elif page == NAV[1]:
+elif page == "Seguimiento de ingresos":
     header("Seguimiento de ingresos", "Compara ingresos reales y previstos, identifica desviaciones y periodos difíciles.")
     historico = seguimiento()
     sources = {}
@@ -471,7 +533,7 @@ elif page == NAV[1]:
                     st.download_button("Descargar periodo filtrado", data=df.to_csv(index=False).encode("utf-8-sig"), file_name="seguimiento_filtrado.csv", mime="text/csv")
     st.caption("No se mezclan validación y TEST en una misma métrica. Modelo expansivo: se reentrena con las jornadas anteriores a cada predicción. Resultados históricos, no en directo.")
 
-elif page == NAV[2]:
+elif page == "Análisis comercial":
     vista_comercial = st.radio("Vista comercial", ["Por mes y país", "Acumulada original"], horizontal=True, key="vista_comercial_v31")
     if vista_comercial == "Por mes y país":
         from analisis_comercial import mostrar_analisis_comercial
@@ -553,54 +615,16 @@ elif page == NAV[2]:
             else:
                 missing_hint("facturas")
 
-elif page == NAV[3]:
-    header("Alertas financieras", "Detecta posibles ingresos bajos y distingue objetivos de comportamiento histórico.")
-    hist = seguimiento()
-    if not hist.empty:
-        df = seleccionar_periodo(hist,"alertas_periodo")
-        if not df.empty:
-            threshold = elegir_umbral(df,"alertas")
-            m = calcular_alertas(df,"IngresoPrevisto",threshold)
-            a,b,c,d = st.columns(4)
-            a.metric("Alertas correctas",number(m["vp"]))
-            b.metric("Falsas alarmas",number(m["fp"]))
-            c.metric("Riesgos no detectados",number(m["fn"]))
-            d.metric("Jornadas normales",number(m["vn"]))
-            a,b,c = st.columns(3)
-            a.metric("Precisión",pct(m["precision"]))
-            b.metric("Sensibilidad",pct(m["sensibilidad"]))
-            c.metric("F1", "—" if m["f1"] is None else number(m["f1"],2))
-            grafico_seguimiento(df,threshold)
-            st.markdown(f"**Lectura para Finanzas:** se detectaron {m['vp']} de {m['vp']+m['fn']} jornadas de ingresos bajos, con {m['fp']} falsas alarmas. Una alerta requiere revisar las causas y la planificación, no recortar gastos automáticamente.")
-            tabla = df[["Fecha","IngresoReal","IngresoPrevisto"]].copy()
-            tabla["Umbral (£)"] = threshold
-            real = tabla["IngresoReal"] < threshold
-            alerta = tabla["IngresoPrevisto"] < threshold
-            tabla["Resultado"] = "Jornada normal"
-            tabla.loc[real & alerta,"Resultado"] = "Alerta correcta"
-            tabla.loc[~real & alerta,"Resultado"] = "Falsa alarma"
-            tabla.loc[real & ~alerta,"Resultado"] = "Riesgo no detectado"
-            st.dataframe(tabla,hide_index=True,use_container_width=True)
-            st.caption("Un indicador indefinido aparece como —. Las métricas se recalculan con el periodo y umbral elegidos. No equivalen a probabilidades futuras.")
-    st.divider()
-    st.subheader("Alerta de la jornada prevista")
-    row = prevision_actual()
-    if row is not None:
-        goal = st.number_input("Objetivo financiero de la jornada prevista (£)", min_value=0.0, value=30000.0, step=1000.0, key="goal_next")
-        a,b,c = st.columns(3)
-        a.metric("Previsión",gbp(row["IngresoPrevisto"]))
-        b.metric("Objetivo simulado",gbp(goal))
-        c.metric("Umbral adaptativo",gbp(row["UmbralAdaptativo"]))
-        for name, limit in [("Objetivo financiero",goal),("Umbral adaptativo",row["UmbralAdaptativo"])]:
-            gap = row["IngresoPrevisto"] - limit
-            msg = f"{name}: desviación prevista {gbp(gap)}."
-            if gap < 0:
-                st.warning(msg + " Revisar la planificación.")
-            else:
-                st.success(msg + " Sin alerta por este criterio.")
-        st.caption("Simulación del 09/12/2011, sin resultado completo confirmado.")
+elif page == "Alertas financieras":
+    from alertas_interactivas import mostrar_alertas_interactivas
+    mostrar_alertas_interactivas(
+        header, seguimiento, seleccionar_periodo, elegir_umbral,
+        calcular_alertas, grafico_seguimiento, prevision_actual,
+        gbp, number, pct,
+    )
 
-elif page == NAV[4]:
+
+elif page == "Simulador económico":
     header("Simulador económico", "Compara el coste hipotético de las alertas incorrectas y los riesgos no detectados.")
     hist = seguimiento()
     if not hist.empty:
@@ -629,7 +653,7 @@ elif page == NAV[4]:
             st.markdown("**Decisión empresarial:** comparar el coste potencial de las revisiones innecesarias con el de los riesgos no detectados antes de implantar una política de alertas.")
             st.warning("Los importes son supuestos editables. No representan pérdidas o ahorros reales demostrados ni un análisis de rentabilidad.")
 
-elif page == NAV[5]:
+elif page == "Monitorización del modelo":
     header("Monitorización del modelo", "Revisa el error, el sesgo y los cambios en el comportamiento comercial.")
     hist = seguimiento()
     if not hist.empty:
@@ -682,7 +706,7 @@ elif page == NAV[5]:
     st.info("Seguimiento histórico, no monitorización en tiempo real. La evaluación TEST es retrospectiva y exploratoria; se necesita un histórico nuevo para validar el uso operativo.")
 
 
-elif page == NAV[6]:
+elif page == "Generador de previsiones":
     try:
         from generador_ui import mostrar_generador
     except ImportError as exc:
